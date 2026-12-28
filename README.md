@@ -21,6 +21,7 @@ New ideas can feel distant when they are introduced with technical words or in a
 ## Models and services
 
 - Sarvam `sarvam-105b`: explanations and quiz questions.
+- Gemini `gemini-4-carbon`: optional backend fallback for explanations and quizzes only when the Sarvam text call fails. Set `GEMINI_API_KEY` to enable it; Sarvam remains the primary provider.
 - Sarvam `saaras:v4`: voice transcription for the supported Indian languages.
 - Sarvam `bulbul:v3`: speech output for its supported languages.
 - BHASHINI `Bhashini/IITM/TTS`: configured as an optional TTS fallback for additional languages. Add a separate `BHASHINI_API_KEY` if available; without it, text explanations still work.
@@ -39,7 +40,7 @@ Copy-Item .env.example .env
 notepad .env
 ```
 
-Set `SARVAM_API_KEY` in `.env`. For speech in additional languages, set `BHASHINI_API_KEY` too. To enable sign-in and synced user data, create a Supabase project and set `SUPABASE_URL` and `SUPABASE_ANON_KEY` as described below. Never put a service-role key in `.env.example`, frontend code, or browser storage.
+Set `SARVAM_API_KEY` in `.env`. For Gemini fallback, set `GEMINI_API_KEY` (and optionally `GEMINI_MODEL`; the default is `gemini-4-carbon`). For speech in additional languages, set `BHASHINI_API_KEY` too. To enable sign-in and synced user data, create a Supabase project and set `SUPABASE_URL` and `SUPABASE_ANON_KEY` as described below. Never put a service-role key in `.env.example`, frontend code, or browser storage.
 
 Run the Supabase SQL in the next section, then start the app:
 
@@ -62,14 +63,14 @@ The SQL file can be run again safely: table/index creation is idempotent and the
 ## Deploy to Vercel
 
 1. Import the GitHub repository in Vercel. Keep the project root at the repository root; [`vercel.json`](vercel.json) routes requests to the FastAPI app and includes `static/`.
-2. In **Project Settings → Environment Variables**, add `SARVAM_API_KEY`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY`. Add `BHASHINI_API_KEY` if you have one for the additional TTS fallback. Use Production, Preview, and Development as needed.
+2. In **Project Settings → Environment Variables**, add `SARVAM_API_KEY`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY`. Add a rotated `GEMINI_API_KEY` to enable the Gemini text fallback and `BHASHINI_API_KEY` for additional TTS coverage. Use Production, Preview, and Development as needed.
 3. Redeploy after setting variables. Add the production URL to Supabase's allowed redirect URLs.
 
 `/config` intentionally exposes only the Supabase URL and anon/public key needed by the browser SDK. It never returns the Sarvam key or any service-role key. RLS is what protects each user's data; the anon key is designed to be public.
 
 ## Deploy to Render
 
-This repository includes [`render.yaml`](render.yaml). Create a Render Blueprint from the repository, then add `SARVAM_API_KEY`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY` in the service environment. Add `BHASHINI_API_KEY` if available. Render installs `requirements.txt`, starts Uvicorn, and checks `/health`.
+This repository includes [`render.yaml`](render.yaml). Create a Render Blueprint from the repository, then add `SARVAM_API_KEY`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY` in the service environment. Add `GEMINI_API_KEY` for the optional text fallback and `BHASHINI_API_KEY` for additional TTS coverage. Render installs `requirements.txt`, starts Uvicorn, and checks `/health`.
 
 ## Push to GitHub
 

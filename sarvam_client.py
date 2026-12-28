@@ -74,6 +74,28 @@ def _client():
         raise SarvamError("The learning service could not be initialized. Check the server configuration.") from exc
 
 
+def _gemini_text(prompt: str, max_output_tokens: int = 700):
+    """Use Gemini only as a backend fallback when the Sarvam text call fails."""
+    api_key = os.getenv("GEMINI_API_KEY", "").strip().strip("\"'").strip()
+    if not api_key:
+        return None
+    try:
+        from google import genai
+
+        client = genai.Client(api_key=api_key)
+        response = client.interactions.create(
+            model=os.getenv("GEMINI_MODEL", "gemini-4-carbon").strip() or "gemini-4-carbon",
+            input=prompt,
+            generation_config={"max_output_tokens": max_output_tokens},
+        )
+        text = response.output_text
+        if not text or not text.strip():
+            raise ValueError("Gemini returned empty text")
+        return text.strip()
+    except Exception as exc:
+        raise SarvamError("The backup learning model is unavailable right now. Please try again.") from exc
+
+
 def _get_text(response) -> str:
     try:
         text = response.choices[0].message.content
@@ -89,31 +111,55 @@ def _under_100_words(text: str) -> str:
 
 
 def explain_topic(topic: str, language_name: str, language_code: str, simpler: bool = False):
-    client = _client()
+    client = None
+    used_gemini = False
     level = "like talking to a curious 10-year-old, using everyday words" if simpler else "for an adult beginner using clear everyday language"
     prompt = (
         f"Explain {topic!r} in {language_name}, {level}. Write 3 or 4 short sentences and stay under 95 words. "
         "Use the language's normal writing system. Return only the explanation."
     )
     try:
-        response = client.chat.completions(
-            model="sarvam-105b",
-            messages=[{"role": "user", "content": prompt}],
-            reasoning_effort=None,
-            temperature=0.35,
-            max_tokens=320,
-        )
-        explanation = _under_100_words(_get_text(response))
-        if language_code in TTS_LANGUAGES:
-            speech = client.text_to_speech.convert(
-                text=explanation,
-                language_code=language_code,
-                model="bulbul:v3",
-                output_audio_codec="wav",
+        try:
+            client = _client()
+            response = client.chat.completions(
+                model="sarvam-105b",
+                messages=[{"role": "user", "content": prompt}],
+                reasoning_effort=None,
+                temperature=0.35,
+                max_tokens=320,
             )
-            if not speech.audios:
-                raise SarvamError("Your explanation is ready, but audio could not be created. Please try again.")
-            return explanation, speech.audios[0]
+            explanation = _under_100_words(_get_text(response))
+        except Exception as sarvam_exc:
+            try:
+                fallback = _gemini_text(prompt, max_output_tokens=320)
+            except SarvamError:
+                raise
+            if fallback is None:
+                if isinstance(sarvam_exc, SarvamError):
+                    raise sarvam_exc
+                raise SarvamError("We could not create your explanation right now. Please try again.") from sarvam_exc
+            explanation = _under_100_words(fallback)
+            used_gemini = True
+
+        if language_code in TTS_LANGUAGES:
+            try:
+                if client is None:
+                    client = _client()
+                speech = client.text_to_speech.convert(
+                    text=explanation,
+                    language_code=language_code,
+                    model="bulbul:v3",
+                    output_audio_codec="wav",
+                )
+                if not speech.audios:
+                    raise ValueError("No audio returned")
+                return explanation, speech.audios[0]
+            except Exception as speech_exc:
+                if os.getenv("BHASHINI_API_KEY"):
+                    return explanation, _bhashini_speech(explanation, language_code)
+                if used_gemini:
+                    return explanation, None
+                raise SarvamError("Your explanation is ready, but audio could not be created. Please try again.") from speech_exc
         return explanation, _bhashini_speech(explanation, language_code)
     except SarvamError:
         raise
@@ -149,7 +195,6 @@ def transcribe_audio(data: bytes, filename: str, content_type: str, language_cod
 
 
 def generate_quiz(topic: str, explanation: str, language_name: str):
-    client = _client()
     prompt = (
         f"Create exactly 3 beginner multiple-choice questions in {language_name} based only on this explanation.\n"
         f"Topic: {topic}\nExplanation: {explanation}\n"
@@ -158,15 +203,34 @@ def generate_quiz(topic: str, explanation: str, language_name: str):
         "Each question must have exactly 4 distinct options. answer_index is an integer from 0 to 3."
     )
     try:
-        response = client.chat.completions(
-            model="sarvam-105b",
-            messages=[{"role": "user", "content": prompt}],
-            reasoning_effort=None,
-            temperature=0.25,
-            max_tokens=900,
-            response_format={"type": "json_object"},
-        )
-        parsed = json.loads(_get_text(response))
+        try:
+            client = _client()
+            response = client.chat.completions(
+                model="sarvam-105b",
+                messages=[{"role": "user", "content": prompt}],
+                reasoning_effort=None,
+                temperature=0.25,
+                max_tokens=900,
+                response_format={"type": "json_object"},
+            )
+            raw = _get_text(response)
+        except Exception as sarvam_exc:
+            try:
+                raw = _gemini_text(prompt, max_output_tokens=900)
+            except SarvamError:
+                raise
+            if raw is None:
+                if isinstance(sarvam_exc, SarvamError):
+                    raise sarvam_exc
+                raise SarvamError("We could not prepare your quiz right now. Please try again.") from sarvam_exc
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError:
+            first_object = raw.find("{")
+            last_object = raw.rfind("}")
+            if first_object < 0 or last_object <= first_object:
+                raise
+            parsed = json.loads(raw[first_object:last_object + 1])
         questions = parsed.get("questions") if isinstance(parsed, dict) else None
         if not isinstance(questions, list) or len(questions) != 3:
             raise ValueError("Response did not contain exactly three questions")
