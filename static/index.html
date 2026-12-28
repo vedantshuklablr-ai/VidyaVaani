@@ -14,7 +14,7 @@
 <body>
   <header class="topbar">
     <a class="brand" href="#learn" aria-label="VidyaVaani home">
-      <span class="brand-mark" aria-hidden="true">V</span>
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M3.5 5.5c3.2-.8 6-.2 8.5 1.8v12c-2.5-2-5.3-2.6-8.5-1.8v-12Zm17 0c-3.2-.8-6-.2-8.5 1.8v12c2.5-2 5.3-2.6 8.5-1.8v-12Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span>
       <span><strong>VidyaVaani</strong><small>Learn anything in your language</small></span>
     </a>
     <nav class="main-nav" aria-label="Main navigation">
@@ -48,8 +48,8 @@
 
     <main class="main-content">
       <section id="welcome-card" class="welcome-card">
-        <div><p class="eyebrow" id="welcome-line">YOUR LEARNING SPACE</p><h1>Curiosity starts with a question.</h1><p>Explore new ideas in words that feel familiar.</p></div>
-        <span class="secure-badge"><span aria-hidden="true">▣</span> Private to this browser</span>
+        <div class="welcome-copy"><p class="eyebrow" id="welcome-line">YOUR LEARNING SPACE</p><h1>Learn something new today.</h1><p>Ask in your own words. Read or listen to the answer, then try a short quiz.</p></div>
+        <span class="secure-badge"><span class="privacy-dot" aria-hidden="true"></span> Saved on this device</span>
       </section>
 
       <section id="learn-view" class="view-section">
@@ -58,9 +58,10 @@
             <label class="language-field" for="language">Learn in
               <select id="language" name="language"></select>
             </label>
-            <span class="all-languages"><span aria-hidden="true">◎</span> All Indian Languages Supported</span>
+            <span class="all-languages">English and 23 Indian languages</span>
           </div>
-          <label class="topic-label" for="topic">What are you curious about?</label>
+          <div class="prompt-heading"><h2>Ask a question</h2><p>Start with a topic or ask about something specific.</p></div>
+          <label class="topic-label" for="topic">What would you like to understand?</label>
           <textarea id="topic" maxlength="300" rows="3" placeholder="For example, how do plants make their own food?" aria-describedby="topic-help"></textarea>
           <div class="form-footer"><span id="topic-help">A few words is enough to get started.</span><span id="char-count" aria-live="polite">0 / 300</span></div>
           <div class="suggestion-row" role="group" aria-label="Try a topic">
@@ -95,7 +96,7 @@
 
         <section id="result" class="result-card" aria-live="polite" hidden>
           <div class="result-heading">
-            <div><p class="eyebrow">YOUR EXPLANATION</p><h2 id="result-title">A new idea, made clear.</h2></div>
+            <div><p class="eyebrow">EXPLANATION</p><h2 id="result-title">A new idea, made clear.</h2></div>
             <div class="result-heading-actions">
               <div class="result-badges"><span class="language-chip" id="result-language"></span><span id="saved-badge" class="saved-badge" hidden>Saved</span></div>
               <button id="bookmark-btn" class="button button-quiet button-small" type="button">Bookmark</button>
@@ -103,7 +104,7 @@
             </div>
           </div>
           <p id="answer-text" class="answer-text"></p>
-          <div class="audio-card">
+          <div id="answer-audio-card" class="audio-card" hidden>
             <span class="audio-label">Listen</span>
             <div class="audio-row"><audio id="answer-audio" controls preload="none" aria-label="Listen to the explanation"></audio><a id="download-audio" class="download-button" download="vidyavaani-explanation.wav" hidden>Download audio</a></div>
           </div>

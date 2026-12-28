@@ -170,6 +170,7 @@ function renderExplanation(data, topic, language, row = null) {
 function setAudio(audioBase64, { autoplay = false } = {}) {
   const unavailable = document.querySelector("#audio-unavailable");
   const download = document.querySelector("#download-audio");
+  const audioCard = document.querySelector("#answer-audio-card");
   if (audioBase64) {
     const source = `data:audio/wav;base64,${audioBase64}`;
     answerAudio.pause();
@@ -177,6 +178,7 @@ function setAudio(audioBase64, { autoplay = false } = {}) {
     answerAudio.hidden = false;
     download.href = source;
     download.hidden = false;
+    audioCard.hidden = false;
     unavailable.hidden = true;
     if (autoplay) {
       answerAudio.play().catch(() => showToast("Audio is ready. Tap play to hear it."));
@@ -187,6 +189,7 @@ function setAudio(audioBase64, { autoplay = false } = {}) {
     answerAudio.hidden = true;
     download.removeAttribute("href");
     download.hidden = true;
+    audioCard.hidden = true;
     unavailable.hidden = false;
   }
 }
