@@ -65,6 +65,14 @@
           <label class="topic-label" for="topic">What are you curious about?</label>
           <textarea id="topic" maxlength="300" rows="3" placeholder="For example, how do plants make their own food?" aria-describedby="topic-help"></textarea>
           <div class="form-footer"><span id="topic-help">A few words is enough to get started.</span><span id="char-count" aria-live="polite">0 / 300</span></div>
+          <fieldset class="assistant-style" aria-describedby="assistant-style-help">
+            <legend>Assistant style</legend>
+            <div class="style-options">
+              <label><input type="radio" name="assistant-mode" value="standard"><span>Standard Teacher</span></label>
+              <label><input type="radio" name="assistant-mode" value="jarvis" checked><span>JARVIS Mode</span></label>
+            </div>
+            <span id="assistant-style-help" class="style-hint">Calm, precise explanations with a touch of wit.</span>
+          </fieldset>
           <div class="input-actions">
             <button id="explain-btn" class="button button-primary" type="button">Explain</button>
             <button id="record-btn" class="button button-secondary" type="button" aria-pressed="false">Microphone · Speak</button>

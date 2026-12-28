@@ -154,6 +154,15 @@ html[data-theme="dark"] .quiz-question label.wrong-answer { background: #4a2b31;
 .book-why { display: -webkit-box; overflow: hidden; margin: 16px 0 18px; color: var(--muted); font-size: 14px; line-height: 1.55; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .book-card .button { width: 100%; margin-top: auto; }
 .reader-card { margin-top: 7px; padding: clamp(20px, 4vw, 37px); border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 10px 32px #1e293b0a; }
+.assistant-style { display: flex; align-items: center; gap: 11px; min-width: 0; margin: 13px 0 0; padding: 0; border: 0; }
+.assistant-style legend { float: left; margin: 0 12px 0 0; padding: 7px 0; color: var(--muted); font-size: 12px; font-weight: 700; }
+.style-options { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-muted); }
+.style-options label { position: relative; display: block; cursor: pointer; }
+.style-options input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.style-options label span { display: block; padding: 6px 10px; border-radius: 5px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.style-options input:checked + span { color: var(--ink); background: var(--surface); box-shadow: 0 1px 3px #1e293b18; }
+.style-options input:focus-visible + span { outline: 2px solid var(--green); outline-offset: 2px; }
+.style-hint { color: var(--muted); font-size: 12px; }
 .reader-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
 .reader-header h3 { margin: 0; font: clamp(27px, 4vw, 36px)/1.16 "DM Serif Display", Georgia, serif; }
 .reader-author { margin: 8px 0 0; color: var(--muted); }
@@ -243,6 +252,9 @@ html[data-theme="dark"] .quiz-question label.wrong-answer { background: #4a2b31;
   .book-search-form { flex-direction: column; }
   .book-search-form .button { width: 100%; }
   .book-grid { grid-template-columns: 1fr; }
+  .assistant-style { align-items: flex-start; flex-wrap: wrap; }
+  .assistant-style legend { width: 100%; padding: 0; }
+  .style-hint { width: 100%; }
   .reader-header { flex-direction: column; }
   .reader-tools { align-self: flex-start; }
   .reader-tabs { margin-top: 20px; }

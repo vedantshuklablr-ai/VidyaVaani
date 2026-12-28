@@ -30,6 +30,55 @@ BHASHINI_LANGUAGE_CODES = {
     "ta-IN": "ta", "te-IN": "te", "ur-IN": "ur",
 }
 
+JARVIS_TTS_SPEAKERS = {
+    "en-IN": "shubh_en_narration_gentle",
+    "bn-IN": "arnab_bn_conversation",
+    "gu-IN": "pooja_gu_conversational",
+    "hi-IN": "sumit_hi_conversational",
+    "kn-IN": "chaitra_kn_conversation",
+    "mr-IN": "ritu_mr_narration",
+    "pa-IN": "anand_pa_conversation",
+    "ta-IN": "vijay_ta_narration",
+    "te-IN": "kavitha_te_conversation",
+}
+
+
+def _convert_speech(client, text: str, language_code: str):
+    options = {
+        "text": text,
+        "language_code": language_code,
+        "model": "bulbul:v3",
+        "output_audio_codec": "wav",
+    }
+    speaker = JARVIS_TTS_SPEAKERS.get(language_code)
+    if speaker:
+        try:
+            return client.text_to_speech.convert(**options, speaker=speaker)
+        except Exception:
+            # Keep speech available if a voice is temporarily unsupported for the account.
+            pass
+    return client.text_to_speech.convert(**options)
+
+
+def _assistant_system_prompt(language_name: str, mode: str = "jarvis", book: bool = False) -> str:
+    if mode == "standard":
+        return (
+            f"You are a clear, warm, respectful learning tutor. Reply in {language_name} using its normal writing system. "
+            "Be accurate and concise, with no emojis or hype. For a topic explanation, use 3 to 5 short sentences."
+        )
+    length_rule = (
+        "For a topic explanation, answer in 3 to 5 concise sentences."
+        if not book else
+        "For a book reading section, preserve the requested structure and length while keeping this voice."
+    )
+    return (
+        f"You are VidyaVaani's composed, highly capable learning assistant. Reply in {language_name} using its normal writing system. "
+        "Sound calm, articulate, respectfully witty, and quietly confident, like a discreet personal AI aide. "
+        "Open briefly with a natural, polite equivalent of 'Right away, Sir' or 'At your service' in the selected language; "
+        "vary the wording naturally and never force an awkward title. Explain accurately in accessible language, with subtle dry wit only when it fits. "
+        "Avoid childish hype, emojis, excessive disclaimers, and robotic repetition. " + length_rule
+    )
+
 
 def _bhashini_speech(text: str, language_code: str):
     api_key = os.getenv("BHASHINI_API_KEY")
@@ -110,12 +159,13 @@ def _under_100_words(text: str) -> str:
     return " ".join(text.strip().split()[:99])
 
 
-def explain_topic(topic: str, language_name: str, language_code: str, simpler: bool = False):
+def explain_topic(topic: str, language_name: str, language_code: str, simpler: bool = False, mode: str = "jarvis"):
     client = None
     used_gemini = False
     level = "like talking to a curious 10-year-old, using everyday words" if simpler else "for an adult beginner using clear everyday language"
+    system_prompt = _assistant_system_prompt(language_name, mode)
     prompt = (
-        f"Explain {topic!r} in {language_name}, {level}. Write 3 or 4 short sentences and stay under 95 words. "
+        f"{system_prompt}\n\nExplain {topic!r} {level}. Write 3 to 5 short sentences and stay under 95 words. "
         "Use the language's normal writing system. Return only the explanation."
     )
     try:
@@ -123,7 +173,10 @@ def explain_topic(topic: str, language_name: str, language_code: str, simpler: b
             client = _client()
             response = client.chat.completions(
                 model="sarvam-105b",
-                messages=[{"role": "user", "content": prompt}],
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": f"Explain {topic!r}, {level}. Stay under 95 words and return only the explanation."},
+                ],
                 reasoning_effort=None,
                 temperature=0.35,
                 max_tokens=320,
@@ -145,12 +198,7 @@ def explain_topic(topic: str, language_name: str, language_code: str, simpler: b
             try:
                 if client is None:
                     client = _client()
-                speech = client.text_to_speech.convert(
-                    text=explanation,
-                    language_code=language_code,
-                    model="bulbul:v3",
-                    output_audio_codec="wav",
-                )
+                speech = _convert_speech(client, explanation, language_code)
                 if not speech.audios:
                     raise ValueError("No audio returned")
                 return explanation, speech.audios[0]
@@ -318,12 +366,7 @@ def _book_audio(text: str, language_code: str, client=None) -> str:
     if language_code in TTS_LANGUAGES:
         try:
             active_client = client or _client()
-            speech = active_client.text_to_speech.convert(
-                text=text,
-                language_code=language_code,
-                model="bulbul:v3",
-                output_audio_codec="wav",
-            )
+            speech = _convert_speech(active_client, text, language_code)
             if speech.audios:
                 return speech.audios[0]
         except Exception:
@@ -345,8 +388,9 @@ def read_book(title: str, author: str, language_name: str, language_code: str, s
     }
     if section not in section_instructions:
         raise SarvamError("Choose Summary, Key Takeaways, or Chapter Guide.")
+    system_prompt = _assistant_system_prompt(language_name, book=True)
     prompt = (
-        f"Create an original study guide for the real book {title!r} by {author!r}, in {language_name}. "
+        f"{system_prompt}\n\nCreate an original study guide for the real book {title!r} by {author!r}, in {language_name}. "
         f"Task: {section_instructions[section]} "
         "Use clear beginner-friendly language and helpful headings. Do not quote the book, imitate its prose, "
         "or reproduce any substantial portion. If a detail is uncertain, stay general instead of inventing specifics. "
@@ -358,7 +402,14 @@ def read_book(title: str, author: str, language_name: str, language_code: str, s
             client = _client()
             response = client.chat.completions(
                 model="sarvam-105b",
-                messages=[{"role": "user", "content": prompt}],
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": (
+                        f"Create an original study guide for {title!r} by {author!r}. {section_instructions[section]} "
+                        "Use clear beginner-friendly language and helpful headings. Do not quote the book, imitate its prose, "
+                        "or reproduce any substantial portion; stay general if a detail is uncertain."
+                    )},
+                ],
                 reasoning_effort=None,
                 temperature=0.25,
                 max_tokens=1300,

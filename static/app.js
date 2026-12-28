@@ -36,6 +36,7 @@ let recordingTimer = null;
 let authMode = "signin";
 let toastTimer = null;
 let historyRows = [];
+let assistantMode = localStorage.getItem("vidyavaani-assistant-mode") === "standard" ? "standard" : "jarvis";
 
 function populateLanguages(select, selected = "en-IN") {
   select.replaceChildren(...LANGUAGES.map(([code, name, native]) => {
@@ -49,6 +50,7 @@ function populateLanguages(select, selected = "en-IN") {
 populateLanguages(languageInput);
 populateLanguages(headerLanguage);
 populateLanguages(document.querySelector("#profile-language"));
+document.querySelectorAll('input[name="assistant-mode"]').forEach((input) => { input.checked = input.value === assistantMode; });
 const savedLanguage = localStorage.getItem("vidyavaani-language") || "en-IN";
 languageInput.value = savedLanguage;
 headerLanguage.value = savedLanguage;
@@ -84,6 +86,18 @@ async function requestJson(url, options) {
 function busy(button, active, text) {
   if (active) { button.dataset.originalText = button.textContent; button.textContent = text; button.disabled = true; }
   else { button.textContent = button.dataset.originalText || button.textContent; button.disabled = false; }
+}
+function startExplanationLoading(button, simpler = false) {
+  const lines = assistantMode === "jarvis"
+    ? ["Analyzing your request...", "Accessing neural archives...", "Synthesizing audio briefing..."]
+    : [simpler ? "Finding simpler words..." : "Preparing your explanation..."];
+  let index = 0;
+  busy(button, true, lines[index]);
+  const timer = lines.length > 1 ? setInterval(() => {
+    index = (index + 1) % lines.length;
+    button.textContent = lines[index];
+  }, 1600) : null;
+  return () => { if (timer) clearInterval(timer); busy(button, false); };
 }
 function getTopic() {
   const topic = topicInput.value.trim();
@@ -153,29 +167,38 @@ function needsAuth() {
 topicInput.addEventListener("input", () => { document.querySelector("#char-count").textContent = `${topicInput.value.length} / 300`; });
 languageInput.addEventListener("change", () => { headerLanguage.value = languageInput.value; localStorage.setItem("vidyavaani-language", languageInput.value); });
 headerLanguage.addEventListener("change", () => { languageInput.value = headerLanguage.value; languageInput.dispatchEvent(new Event("change")); });
+document.querySelectorAll('input[name="assistant-mode"]').forEach((input) => {
+  input.addEventListener("change", (event) => {
+    if (!event.currentTarget.checked) return;
+    assistantMode = event.currentTarget.value;
+    localStorage.setItem("vidyavaani-assistant-mode", assistantMode);
+  });
+});
 
 document.querySelector("#explain-btn").addEventListener("click", async (event) => {
   setStatus("");
+  let stopLoading;
   try {
     const topic = getTopic();
     const language = languageInput.value;
-    busy(event.currentTarget, true, "Preparing your explanation…");
-    const data = await requestJson("/explain", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ topic, language, simpler: false }) });
+    stopLoading = startExplanationLoading(event.currentTarget);
+    const data = await requestJson("/explain", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ topic, language, simpler: false, mode: assistantMode }) });
     renderExplanation(data, topic, language);
   } catch (error) { showError(error); }
-  finally { busy(event.currentTarget, false); }
+  finally { if (stopLoading) stopLoading(); }
 });
 document.querySelector("#simpler-btn").addEventListener("click", async (event) => {
   const button = event.currentTarget;
+  let stopLoading;
   try {
-    busy(button, true, "Simplifying…");
-    const data = await requestJson("/explain", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ topic: currentTopic, language: currentLanguage, simpler: true }) });
+    stopLoading = startExplanationLoading(button, true);
+    const data = await requestJson("/explain", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ topic: currentTopic, language: currentLanguage, simpler: true, mode: assistantMode }) });
     currentExplanation = data.explanation;
     answerText.textContent = data.explanation;
     setAudio(data.audio_base64);
     if (currentHistoryId) await persistHistory(currentBookmarked, true);
   } catch (error) { showError(error); }
-  finally { busy(button, false); }
+  finally { if (stopLoading) stopLoading(); }
 });
 
 function renderQuiz(questions) {

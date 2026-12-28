@@ -56,6 +56,7 @@ class ExplainRequest(BaseModel):
     topic: str = Field(min_length=1, max_length=300)
     language: str
     simpler: bool = False
+    mode: Literal["jarvis", "standard"] = "jarvis"
 
 
 class QuizRequest(BaseModel):
@@ -150,7 +151,7 @@ def explain(payload: ExplainRequest, request: Request):
     if not payload.topic.strip():
         raise HTTPException(status_code=400, detail="Enter a topic to get started.")
     try:
-        text, audio = explain_topic(payload.topic.strip(), LANGUAGE_NAMES[code], code, payload.simpler)
+        text, audio = explain_topic(payload.topic.strip(), LANGUAGE_NAMES[code], code, payload.simpler, payload.mode)
         return {"explanation": text, "audio_base64": audio}
     except Exception as exc:
         _raise_service_error(exc)
