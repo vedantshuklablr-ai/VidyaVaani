@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#F8F7F4">
+  <meta name="theme-color" content="#FAFAF8">
   <meta name="description" content="A welcoming space to learn new ideas in your language.">
   <title>VidyaVaani — Learn anything in your language</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
@@ -28,16 +28,14 @@
       <label class="sr-only" for="header-language">Choose language</label>
       <select id="header-language" class="header-language" aria-label="Choose learning language"></select>
       <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch theme"><span aria-hidden="true">◐</span></button>
-      <div id="user-area" class="user-area">
-        <button id="auth-open" class="button button-small" type="button">Sign in</button>
-      </div>
+      <span id="user-area" class="local-mode-badge">Saved on this device</span>
     </div>
   </header>
 
   <div class="app-shell">
     <aside id="sidebar" class="sidebar" aria-label="Learning history and saved topics">
       <div class="sidebar-heading">
-        <div><h2>Learning history</h2><p id="sync-label">Sign in to sync your learning</p></div>
+        <div><h2>Learning history</h2><p id="sync-label">Saved in this browser</p></div>
         <button id="sidebar-toggle" class="icon-button collapse-button" type="button" aria-label="Collapse sidebar">‹</button>
       </div>
       <label class="sr-only" for="history-search">Search history</label>
@@ -51,7 +49,7 @@
     <main class="main-content">
       <section id="welcome-card" class="welcome-card">
         <div><p class="eyebrow" id="welcome-line">YOUR LEARNING SPACE</p><h1>Curiosity starts with a question.</h1><p>Explore new ideas in words that feel familiar.</p></div>
-        <span class="secure-badge"><span aria-hidden="true">▣</span> Secure via Supabase Auth</span>
+        <span class="secure-badge"><span aria-hidden="true">▣</span> Private to this browser</span>
       </section>
 
       <section id="learn-view" class="view-section">
@@ -65,6 +63,12 @@
           <label class="topic-label" for="topic">What are you curious about?</label>
           <textarea id="topic" maxlength="300" rows="3" placeholder="For example, how do plants make their own food?" aria-describedby="topic-help"></textarea>
           <div class="form-footer"><span id="topic-help">A few words is enough to get started.</span><span id="char-count" aria-live="polite">0 / 300</span></div>
+          <div class="suggestion-row" role="group" aria-label="Try a topic">
+            <span class="suggestion-label">Try a topic</span>
+            <button class="suggestion-chip" data-topic="Photosynthesis" type="button">Photosynthesis</button>
+            <button class="suggestion-chip" data-topic="How UPI works" type="button">How UPI works</button>
+            <button class="suggestion-chip" data-topic="Compound interest" type="button">Compound interest</button>
+          </div>
           <fieldset class="assistant-style" aria-describedby="assistant-style-help">
             <legend>Assistant style</legend>
             <div class="style-options">
@@ -80,13 +84,29 @@
           <p id="record-status" class="record-status" role="status" aria-live="polite"></p>
         </section>
 
+        <section id="explanation-loading" class="explanation-loading" aria-label="Preparing explanation" hidden>
+          <span class="sr-only">Preparing your explanation…</span>
+          <div class="skeleton-block skeleton-eyebrow"></div>
+          <div class="skeleton-block skeleton-title"></div>
+          <div class="skeleton-block skeleton-copy"></div>
+          <div class="skeleton-block skeleton-copy"></div>
+          <div class="skeleton-block skeleton-copy short"></div>
+        </section>
+
         <section id="result" class="result-card" aria-live="polite" hidden>
           <div class="result-heading">
             <div><p class="eyebrow">YOUR EXPLANATION</p><h2 id="result-title">A new idea, made clear.</h2></div>
-            <div class="result-badges"><span class="language-chip" id="result-language"></span><span id="saved-badge" class="saved-badge" hidden>Saved</span></div>
+            <div class="result-heading-actions">
+              <div class="result-badges"><span class="language-chip" id="result-language"></span><span id="saved-badge" class="saved-badge" hidden>Saved</span></div>
+              <button id="bookmark-btn" class="button button-quiet button-small" type="button">Bookmark</button>
+              <button id="result-copy-btn" class="button button-quiet button-small" type="button" title="Copy explanation">Copy</button>
+            </div>
           </div>
           <p id="answer-text" class="answer-text"></p>
-          <div class="audio-row"><audio id="answer-audio" controls preload="none" aria-label="Listen to the explanation"></audio><a id="download-audio" class="download-button" download="vidyavaani-explanation.wav" hidden>Download audio</a></div>
+          <div class="audio-card">
+            <span class="audio-label">Listen</span>
+            <div class="audio-row"><audio id="answer-audio" controls preload="none" aria-label="Listen to the explanation"></audio><a id="download-audio" class="download-button" download="vidyavaani-explanation.wav" hidden>Download audio</a></div>
+          </div>
           <p id="audio-unavailable" class="audio-unavailable" role="status" hidden>Audio is unavailable for this language right now. Your explanation is ready to read.</p>
           <div class="result-actions">
             <button id="simpler-btn" class="button button-secondary" type="button">Make it simpler</button>
@@ -94,7 +114,6 @@
             <button id="books-from-explanation" class="button button-outline" type="button">Find books on this topic</button>
             <span class="action-spacer"></span>
             <button id="save-btn" class="button button-outline" type="button">Save to history</button>
-            <button id="bookmark-btn" class="button button-outline" type="button">Bookmark</button>
             <button id="share-btn" class="button button-outline" type="button">Share</button>
           </div>
           <div id="quiz-area" class="quiz-area" hidden></div>
@@ -138,7 +157,10 @@
               <button class="reader-tab" data-section="key_takeaways" type="button" role="tab" aria-selected="false">Key takeaways</button>
               <button class="reader-tab" data-section="chapter_guide" type="button" role="tab" aria-selected="false">Chapter guide</button>
             </div>
-            <div id="reader-loading" class="reader-loading" hidden aria-hidden="true"></div>
+            <div id="reader-loading" class="reader-loading" hidden aria-hidden="true">
+              <div class="skeleton-block skeleton-copy"></div><div class="skeleton-block skeleton-copy"></div><div class="skeleton-block skeleton-copy short"></div>
+              <div class="skeleton-block skeleton-copy"></div><div class="skeleton-block skeleton-copy medium"></div>
+            </div>
             <p id="reader-status" class="reader-status" role="status" aria-live="polite"></p>
             <article id="reader-content" class="reader-content" tabindex="0"></article>
             <div id="reader-audio-wrap" class="reader-audio-wrap" hidden>
@@ -155,33 +177,7 @@
   </div>
   <footer class="footer"><span>VidyaVaani · Made for curious minds.</span><span>Learn at your own pace.</span></footer>
 
-  <dialog id="auth-dialog" class="modal">
-    <form method="dialog"><button class="modal-close" aria-label="Close sign in dialog">×</button></form>
-    <p class="eyebrow">YOUR LEARNING SPACE</p><h2>Welcome to VidyaVaani</h2><p class="modal-copy">Sign in to keep your learning history and saved topics with you.</p>
-    <div class="auth-tabs" role="tablist"><button id="signin-tab" class="auth-tab active" type="button" role="tab" aria-selected="true">Sign in</button><button id="signup-tab" class="auth-tab" type="button" role="tab" aria-selected="false">Create account</button></div>
-    <form id="auth-form" class="modal-form">
-      <label id="auth-name-wrap" hidden>Full name<input id="auth-name" maxlength="80" autocomplete="name"></label>
-      <label>Email<input id="auth-email" type="email" autocomplete="email" required></label>
-      <label>Password<input id="auth-password" type="password" minlength="8" autocomplete="current-password" required></label>
-      <p id="auth-message" class="modal-message" role="status"></p>
-      <button id="auth-submit" class="button button-primary full-button" type="submit">Sign in</button>
-    </form>
-  </dialog>
-
-  <dialog id="profile-dialog" class="modal">
-    <form method="dialog"><button class="modal-close" aria-label="Close profile dialog">×</button></form>
-    <p class="eyebrow">PROFILE & SETTINGS</p><h2>Your learning preferences</h2>
-    <form id="profile-form" class="modal-form">
-      <label>Display name<input id="profile-name" maxlength="80" autocomplete="name"></label>
-      <label>Default language<select id="profile-language"></select></label>
-      <label>Appearance<select id="profile-theme"><option value="light">Light mode</option><option value="dark">Dark mode</option></select></label>
-      <p id="profile-message" class="modal-message" role="status"></p>
-      <button class="button button-primary full-button" type="submit">Save preferences</button>
-    </form>
-  </dialog>
-
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="/static/app.js" defer></script>
 </body>
 </html>

@@ -12,11 +12,12 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
+load_dotenv(BASE_DIR / ".env.local", override=True)
+
 from sarvam_client import SarvamError, explain_topic, generate_quiz, read_book, recommend_books, transcribe_audio
 
-load_dotenv()
-
-BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 LANGUAGE_NAMES = {
     "as-IN": "Assamese",
@@ -111,14 +112,10 @@ def health():
 
 @app.get("/config")
 def public_config():
-    """Expose only browser-safe Supabase project settings."""
-    def clean_setting(name: str) -> str:
-        return os.getenv(name, "").strip().strip("\"'").strip()
-
-    return {
-        "supabase_url": clean_setting("SUPABASE_URL"),
-        "supabase_anon_key": clean_setting("SUPABASE_ANON_KEY"),
-    }
+    """Report whether optional Supabase settings are present without exposing keys."""
+    project_url = os.getenv("SUPABASE_URL", "").strip().strip("\"'").strip()
+    public_key = os.getenv("SUPABASE_ANON_KEY", "").strip().strip("\"'").strip()
+    return {"supabase_enabled": bool(project_url and public_key)}
 
 
 @app.post("/transcribe")

@@ -19,24 +19,21 @@ const result = document.querySelector("#result");
 const answerText = document.querySelector("#answer-text");
 const answerAudio = document.querySelector("#answer-audio");
 const globalStatus = document.querySelector("#global-status");
-const authDialog = document.querySelector("#auth-dialog");
-const profileDialog = document.querySelector("#profile-dialog");
 const quizArea = document.querySelector("#quiz-area");
-let supabaseClient = null;
-let currentUser = null;
-let currentProfile = null;
+const HISTORY_STORAGE_KEY = "vidyavaani-history";
+const READER_FONT_SIZE_KEY = "vidyavaani-reader-font-size";
 let currentTopic = "";
 let currentExplanation = "";
 let currentLanguage = "en-IN";
 let currentHistoryId = null;
 let currentBookmarked = false;
+let readerFontSize = clampReaderFontSize(readStoredValue(READER_FONT_SIZE_KEY, "18"));
 let recorder = null;
 let recordingStream = null;
 let recordingTimer = null;
-let authMode = "signin";
 let toastTimer = null;
-let historyRows = [];
-let assistantMode = localStorage.getItem("vidyavaani-assistant-mode") === "standard" ? "standard" : "jarvis";
+let historyRows = readLocalHistory();
+let assistantMode = readStoredValue("vidyavaani-assistant-mode") === "standard" ? "standard" : "jarvis";
 
 function populateLanguages(select, selected = "en-IN") {
   select.replaceChildren(...LANGUAGES.map(([code, name, native]) => {
@@ -49,19 +46,43 @@ function populateLanguages(select, selected = "en-IN") {
 }
 populateLanguages(languageInput);
 populateLanguages(headerLanguage);
-populateLanguages(document.querySelector("#profile-language"));
 document.querySelectorAll('input[name="assistant-mode"]').forEach((input) => { input.checked = input.value === assistantMode; });
-const savedLanguage = localStorage.getItem("vidyavaani-language") || "en-IN";
+const storedLanguage = readStoredValue("vidyavaani-language", "en-IN");
+const savedLanguage = LANGUAGES.some(([code]) => code === storedLanguage) ? storedLanguage : "en-IN";
 languageInput.value = savedLanguage;
 headerLanguage.value = savedLanguage;
-applyTheme(localStorage.getItem("vidyavaani-theme") || "light");
+applyTheme(readStoredValue("vidyavaani-theme", "light"));
+renderHistory();
+
+function readStoredValue(key, fallback = "") {
+  try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; }
+}
+function readStoredJSON(key, fallback) {
+  try {
+    const value = localStorage.getItem(key);
+    return value ? JSON.parse(value) : fallback;
+  } catch { return fallback; }
+}
+function writeStoredJSON(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
+}
+function writeStoredValue(key, value) {
+  try { localStorage.setItem(key, String(value)); return true; } catch { return false; }
+}
+function readLocalHistory() {
+  const stored = readStoredJSON(HISTORY_STORAGE_KEY, []);
+  return Array.isArray(stored) ? stored.filter((row) => row && typeof row.topic === "string" && typeof row.explanation === "string").slice(0, 100) : [];
+}
+function clampReaderFontSize(value) {
+  const size = Number.parseInt(value, 10);
+  return Number.isFinite(size) ? Math.max(14, Math.min(25, size)) : 18;
+}
 
 function applyTheme(theme) {
   const safeTheme = theme === "dark" ? "dark" : "light";
   document.documentElement.dataset.theme = safeTheme;
   document.querySelector("#theme-toggle").setAttribute("aria-label", `Switch to ${safeTheme === "dark" ? "light" : "dark"} mode`);
-  document.querySelector("#profile-theme").value = safeTheme;
-  localStorage.setItem("vidyavaani-theme", safeTheme);
+  writeStoredValue("vidyavaani-theme", safeTheme);
 }
 function showToast(message) {
   const toast = document.querySelector("#toast");
@@ -88,6 +109,10 @@ function busy(button, active, text) {
   else { button.textContent = button.dataset.originalText || button.textContent; button.disabled = false; }
 }
 function startExplanationLoading(button, simpler = false) {
+  const resultCard = document.querySelector("#result");
+  const wasShowingResult = !resultCard.hidden;
+  resultCard.hidden = true;
+  document.querySelector("#explanation-loading").hidden = false;
   const lines = assistantMode === "jarvis"
     ? ["Analyzing your request...", "Accessing neural archives...", "Synthesizing audio briefing..."]
     : [simpler ? "Finding simpler words..." : "Preparing your explanation..."];
@@ -97,7 +122,12 @@ function startExplanationLoading(button, simpler = false) {
     index = (index + 1) % lines.length;
     button.textContent = lines[index];
   }, 1600) : null;
-  return () => { if (timer) clearInterval(timer); busy(button, false); };
+  return () => {
+    if (timer) clearInterval(timer);
+    document.querySelector("#explanation-loading").hidden = true;
+    if (wasShowingResult) resultCard.hidden = false;
+    busy(button, false);
+  };
 }
 function getTopic() {
   const topic = topicInput.value.trim();
@@ -122,7 +152,7 @@ function renderExplanation(data, topic, language, row = null) {
   currentBookmarked = Boolean(row?.is_bookmarked);
   topicInput.value = topic;
   answerText.textContent = data.explanation;
-  setAudio(data.audio_base64);
+  setAudio(data.audio_base64, { autoplay: true });
   document.querySelector("#result-language").textContent = LANGUAGES.find(([code]) => code === language)?.slice(1).join(" · ") || language;
   document.querySelector("#result-title").textContent = topic;
   document.querySelector("#saved-badge").hidden = !row;
@@ -137,16 +167,20 @@ function renderExplanation(data, topic, language, row = null) {
   document.querySelector("#books-view").hidden = true;
   document.querySelector("#result").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
-function setAudio(audioBase64) {
+function setAudio(audioBase64, { autoplay = false } = {}) {
   const unavailable = document.querySelector("#audio-unavailable");
   const download = document.querySelector("#download-audio");
   if (audioBase64) {
     const source = `data:audio/wav;base64,${audioBase64}`;
+    answerAudio.pause();
     answerAudio.src = source;
     answerAudio.hidden = false;
     download.href = source;
     download.hidden = false;
     unavailable.hidden = true;
+    if (autoplay) {
+      answerAudio.play().catch(() => showToast("Audio is ready. Tap play to hear it."));
+    }
   } else {
     answerAudio.removeAttribute("src");
     answerAudio.load();
@@ -156,24 +190,21 @@ function setAudio(audioBase64) {
     unavailable.hidden = false;
   }
 }
-function needsAuth() {
-  if (currentUser && supabaseClient) return true;
-  document.querySelector("#auth-message").textContent = "Sign in to sync history and save topics across devices.";
-  document.querySelector("#auth-message").className = "modal-message";
-  authDialog.showModal();
-  return false;
-}
-
 topicInput.addEventListener("input", () => { document.querySelector("#char-count").textContent = `${topicInput.value.length} / 300`; });
-languageInput.addEventListener("change", () => { headerLanguage.value = languageInput.value; localStorage.setItem("vidyavaani-language", languageInput.value); });
+languageInput.addEventListener("change", () => { headerLanguage.value = languageInput.value; writeStoredValue("vidyavaani-language", languageInput.value); });
 headerLanguage.addEventListener("change", () => { languageInput.value = headerLanguage.value; languageInput.dispatchEvent(new Event("change")); });
 document.querySelectorAll('input[name="assistant-mode"]').forEach((input) => {
   input.addEventListener("change", (event) => {
     if (!event.currentTarget.checked) return;
     assistantMode = event.currentTarget.value;
-    localStorage.setItem("vidyavaani-assistant-mode", assistantMode);
+    writeStoredValue("vidyavaani-assistant-mode", assistantMode);
   });
 });
+document.querySelectorAll(".suggestion-chip").forEach((button) => button.addEventListener("click", () => {
+  topicInput.value = button.dataset.topic || "";
+  topicInput.dispatchEvent(new Event("input"));
+  topicInput.focus();
+}));
 
 document.querySelector("#explain-btn").addEventListener("click", async (event) => {
   setStatus("");
@@ -184,6 +215,7 @@ document.querySelector("#explain-btn").addEventListener("click", async (event) =
     stopLoading = startExplanationLoading(event.currentTarget);
     const data = await requestJson("/explain", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ topic, language, simpler: false, mode: assistantMode }) });
     renderExplanation(data, topic, language);
+    persistHistory(false, false);
   } catch (error) { showError(error); }
   finally { if (stopLoading) stopLoading(); }
 });
@@ -195,8 +227,8 @@ document.querySelector("#simpler-btn").addEventListener("click", async (event) =
     const data = await requestJson("/explain", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ topic: currentTopic, language: currentLanguage, simpler: true, mode: assistantMode }) });
     currentExplanation = data.explanation;
     answerText.textContent = data.explanation;
-    setAudio(data.audio_base64);
-    if (currentHistoryId) await persistHistory(currentBookmarked, true);
+    setAudio(data.audio_base64, { autoplay: true });
+    persistHistory(currentBookmarked, Boolean(currentHistoryId));
   } catch (error) { showError(error); }
   finally { if (stopLoading) stopLoading(); }
 });
@@ -234,6 +266,18 @@ function renderQuiz(questions) {
   });
   quizArea.append(form); quizArea.hidden = false;
 }
+function showLoadingSkeleton(target, kind, count) {
+  const stack = document.createElement("div");
+  stack.className = `loading-stack loading-stack-${kind}`;
+  stack.setAttribute("aria-hidden", "true");
+  for (let index = 0; index < count; index += 1) {
+    const card = document.createElement("div");
+    card.className = "loading-card";
+    card.innerHTML = '<span class="skeleton-block skeleton-eyebrow"></span><span class="skeleton-block skeleton-title"></span><span class="skeleton-block skeleton-copy"></span><span class="skeleton-block skeleton-copy short"></span>';
+    stack.append(card);
+  }
+  target.replaceChildren(stack);
+}
 async function createQuiz() {
   document.querySelector('[data-view="learn"]').click();
   if (!currentExplanation) {
@@ -247,19 +291,23 @@ async function createQuiz() {
   document.querySelector("#quiz-view").hidden = true;
   document.querySelector("#books-view").hidden = true;
   const button = document.querySelector("#quiz-btn");
+  quizArea.hidden = false;
+  showLoadingSkeleton(quizArea, "quiz", 3);
   try {
     busy(button, true, "Writing your quiz…");
     const data = await requestJson("/quiz", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ topic: currentTopic, explanation: currentExplanation, language: currentLanguage }) });
     renderQuiz(data.questions);
     quizArea.scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (error) { showError(error); }
-  finally { busy(button, false); }
+  finally {
+    if (quizArea.querySelector(".loading-stack")) { quizArea.replaceChildren(); quizArea.hidden = true; }
+    busy(button, false);
+  }
 }
 document.querySelector("#quiz-btn").addEventListener("click", createQuiz);
 document.querySelector("#quiz-from-tab").addEventListener("click", createQuiz);
 
 let activeBook = null;
-let readerFontSize = 18;
 let activeReaderSection = "summary";
 const bookResults = document.querySelector("#book-results");
 const bookReader = document.querySelector("#book-reader");
@@ -335,10 +383,10 @@ async function findBooks(topic) {
   }
   const button = document.querySelector("#book-search-btn");
   status.classList.remove("error-text");
-  status.textContent = "Looking for a few good starting points…";
+  status.textContent = "";
   bookReader.hidden = true;
-  bookResults.hidden = true;
-  bookResults.replaceChildren();
+  showLoadingSkeleton(bookResults, "books", 3);
+  bookResults.hidden = false;
   busy(button, true, "Finding books…");
   try {
     const data = await requestJson("/books/recommend", {
@@ -346,10 +394,12 @@ async function findBooks(topic) {
       body: JSON.stringify({ topic: cleanTopic, language: languageInput.value }),
     });
     if (!Array.isArray(data.books) || data.books.length !== 3) throw new Error("The book list was incomplete. Please try again.");
-    bookResults.append(...data.books.map(makeBookCard));
+    bookResults.replaceChildren(...data.books.map(makeBookCard));
     bookResults.hidden = false;
     status.textContent = `Three reading ideas for “${cleanTopic}”.`;
   } catch (error) {
+    bookResults.replaceChildren();
+    bookResults.hidden = true;
     status.textContent = error.message || "We couldn’t find book suggestions right now.";
     status.classList.add("error-text");
   } finally { busy(button, false); }
@@ -375,6 +425,7 @@ async function loadBookSection(section) {
   const unavailable = document.querySelector("#reader-audio-unavailable");
   status.classList.remove("error-text");
   status.textContent = "Preparing this section…";
+  status.classList.add("sr-only");
   loading.hidden = false;
   readerContent.setAttribute("aria-busy", "true");
   audioWrap.hidden = true;
@@ -396,8 +447,10 @@ async function loadBookSection(section) {
       unavailable.hidden = false;
     }
     status.textContent = "";
+    status.classList.remove("sr-only");
   } catch (error) {
     status.textContent = error.message || "This section couldn’t be loaded. Please try again.";
+    status.classList.remove("sr-only");
     status.classList.add("error-text");
   } finally {
     loading.hidden = true;
@@ -417,10 +470,12 @@ function openBook(book) {
 document.querySelectorAll(".reader-tab").forEach((tab) => tab.addEventListener("click", () => void loadBookSection(tab.dataset.section)));
 document.querySelector("#reader-smaller").addEventListener("click", () => {
   readerFontSize = Math.max(14, readerFontSize - 1);
+  writeStoredValue(READER_FONT_SIZE_KEY, readerFontSize);
   readerContent.querySelector(".reader-prose")?.style.setProperty("--reader-font-size", `${readerFontSize}px`);
 });
 document.querySelector("#reader-larger").addEventListener("click", () => {
   readerFontSize = Math.min(25, readerFontSize + 1);
+  writeStoredValue(READER_FONT_SIZE_KEY, readerFontSize);
   readerContent.querySelector(".reader-prose")?.style.setProperty("--reader-font-size", `${readerFontSize}px`);
 });
 document.querySelector("#books-from-explanation").addEventListener("click", () => {
@@ -461,8 +516,8 @@ document.querySelector("#record-btn").addEventListener("click", async (event) =>
 });
 
 document.querySelectorAll(".nav-link").forEach((button) => button.addEventListener("click", () => {
-  document.querySelectorAll(".nav-link").forEach((item) => item.classList.toggle("active", item === button));
   const view = button.dataset.view;
+  document.querySelectorAll(".nav-link").forEach((item) => item.classList.toggle("active", item === button));
   document.querySelector("#learn-view").hidden = false;
   document.querySelector("#input-card").hidden = view !== "learn";
   document.querySelector("#result").hidden = view !== "learn";
@@ -479,18 +534,26 @@ document.querySelectorAll(".explore-topic").forEach((button) => button.addEventL
 }));
 document.querySelector("#sidebar-toggle").addEventListener("click", () => document.querySelector("#sidebar").classList.toggle("collapsed"));
 
-async function persistHistory(bookmarked, updateExisting = false) {
-  if (!needsAuth()) return false;
-  const entry = { user_id: currentUser.id, topic: currentTopic, language: currentLanguage, explanation: currentExplanation, is_bookmarked: bookmarked };
-  let query;
-  if (updateExisting && currentHistoryId) query = await supabaseClient.from("learning_history").update(entry).eq("id", currentHistoryId).eq("user_id", currentUser.id).select().single();
-  else query = await supabaseClient.from("learning_history").insert(entry).select().single();
-  if (query.error) throw new Error(`Could not sync this topic. ${query.error.message}`);
-  currentHistoryId = query.data.id; currentBookmarked = Boolean(query.data.is_bookmarked);
+function persistHistory(bookmarked = currentBookmarked, updateExisting = false) {
+  if (!currentTopic || !currentExplanation) return false;
+  const existing = updateExisting && currentHistoryId ? historyRows.find((row) => row.id === currentHistoryId) : null;
+  const row = {
+    id: existing?.id || globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    topic: currentTopic,
+    language: currentLanguage,
+    explanation: currentExplanation,
+    is_bookmarked: Boolean(bookmarked),
+    created_at: existing?.created_at || new Date().toISOString(),
+  };
+  historyRows = [row, ...historyRows.filter((item) => item.id !== row.id)].slice(0, 100);
+  currentHistoryId = row.id;
+  currentBookmarked = row.is_bookmarked;
+  const stored = writeStoredJSON(HISTORY_STORAGE_KEY, historyRows);
   document.querySelector("#saved-badge").hidden = false;
   document.querySelector("#save-btn").textContent = "Saved to history";
   document.querySelector("#bookmark-btn").textContent = currentBookmarked ? "Bookmarked" : "Bookmark";
-  await loadHistory();
+  renderHistory();
+  if (!stored) showToast("Browser storage is unavailable. This topic will remain until you close the page.");
   return true;
 }
 document.querySelector("#save-btn").addEventListener("click", async () => {
@@ -499,11 +562,8 @@ document.querySelector("#save-btn").addEventListener("click", async () => {
 });
 document.querySelector("#bookmark-btn").addEventListener("click", async () => {
   try {
-    if (!needsAuth()) return;
     const nextValue = !currentBookmarked;
-    if (currentHistoryId) await persistHistory(nextValue, true);
-    else await persistHistory(nextValue, false);
-    showToast(nextValue ? "Added to saved topics." : "Removed from saved topics.");
+    if (persistHistory(nextValue, Boolean(currentHistoryId))) showToast(nextValue ? "Added to saved topics." : "Removed from saved topics.");
   } catch (error) { showError(error); }
 });
 document.querySelector("#share-btn").addEventListener("click", async () => {
@@ -513,13 +573,26 @@ document.querySelector("#share-btn").addEventListener("click", async () => {
     showToast("Topic and explanation copied.");
   } catch { showToast("Sharing is unavailable in this browser. You can select and copy the explanation."); }
 });
+document.querySelector("#result-copy-btn").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(currentExplanation);
+    showToast("Explanation copied.");
+  } catch { showToast("Copy is unavailable in this browser. Select the explanation to copy it."); }
+});
 document.querySelector("#history-search").addEventListener("input", renderHistory);
 document.querySelector("#clear-history").addEventListener("click", async () => {
-  if (!needsAuth()) return;
   if (!confirm("Clear your learning history? Bookmarked topics will remain saved.")) return;
-  const { error } = await supabaseClient.from("learning_history").delete().eq("user_id", currentUser.id).eq("is_bookmarked", false);
-  if (error) { showError(new Error("Could not clear history. Please try again.")); return; }
-  await loadHistory(); showToast("History cleared. Bookmarks kept.");
+  historyRows = historyRows.filter((row) => row.is_bookmarked);
+  if (currentHistoryId && !historyRows.some((row) => row.id === currentHistoryId)) {
+    currentHistoryId = null;
+    currentBookmarked = false;
+    document.querySelector("#saved-badge").hidden = true;
+    document.querySelector("#save-btn").textContent = "Save to history";
+    document.querySelector("#bookmark-btn").textContent = "Bookmark";
+  }
+  writeStoredJSON(HISTORY_STORAGE_KEY, historyRows);
+  renderHistory();
+  showToast("History cleared. Bookmarks kept.");
 });
 
 function renderHistory() {
@@ -534,7 +607,7 @@ function renderHistory() {
       const meta = document.createElement("small"); meta.textContent = `${languageLabel(row.language)} · ${formatTime(row.created_at)}`;
       button.append(title, meta); button.addEventListener("click", () => {
         renderExplanation({ explanation: row.explanation, audio_base64: null }, row.topic, row.language, row);
-        languageInput.value = row.language; headerLanguage.value = row.language;
+        languageInput.value = row.language; languageInput.dispatchEvent(new Event("change"));
         document.querySelector('[data-view="learn"]').click();
         document.querySelector("#sidebar").classList.remove("mobile-open");
       });
@@ -544,156 +617,15 @@ function renderHistory() {
   renderList(document.querySelector("#history-list"), all, "No matching learning history yet.");
   renderList(document.querySelector("#saved-list"), all.filter((row) => row.is_bookmarked), "Bookmark a topic to keep it close.");
 }
-async function loadHistory() {
-  if (!currentUser || !supabaseClient) return;
-  const { data, error } = await supabaseClient.from("learning_history").select("id,user_id,topic,language,explanation,is_bookmarked,created_at").eq("user_id", currentUser.id).order("created_at", { ascending: false }).limit(100);
-  if (error) { showToast("Could not load your synced history. Check that the Supabase schema has been run."); return; }
-  historyRows = data || []; renderHistory();
-}
+function loadHistory() { renderHistory(); }
 
-function initials(name, email) {
-  const value = name?.trim() || email || "Learner";
-  return value.split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((piece) => piece[0].toUpperCase()).join("");
-}
-function renderUser() {
-  const area = document.querySelector("#user-area"); area.replaceChildren();
-  if (!currentUser) {
-    const button = document.createElement("button"); button.id = "auth-open"; button.className = "button button-small"; button.type = "button"; button.textContent = "Sign in";
-    button.addEventListener("click", () => authDialog.showModal()); area.append(button);
-    document.querySelector("#welcome-line").textContent = "YOUR LEARNING SPACE";
-    document.querySelector("#sync-label").textContent = "Sign in to sync your learning";
-    return;
-  }
-  const wrapper = document.createElement("div"); wrapper.className = "user-actions";
-  const button = document.createElement("button"); button.className = "user-menu-button"; button.type = "button"; button.setAttribute("aria-haspopup", "true"); button.setAttribute("aria-expanded", "false");
-  const avatar = document.createElement("span"); avatar.className = "avatar"; avatar.textContent = initials(currentProfile?.full_name, currentUser.email);
-  const meta = document.createElement("span"); meta.className = "user-meta";
-  const name = document.createElement("strong"); name.textContent = currentProfile?.full_name || currentUser.email;
-  const sub = document.createElement("small"); sub.textContent = "Your learning space"; meta.append(name, sub); button.append(avatar, meta);
-  const menu = document.createElement("div"); menu.className = "user-menu"; menu.hidden = true;
-  const profile = document.createElement("button"); profile.type = "button"; profile.textContent = "Profile & settings";
-  const logout = document.createElement("button"); logout.type = "button"; logout.textContent = "Sign out";
-  profile.addEventListener("click", () => { menu.hidden = true; openProfile(); });
-  logout.addEventListener("click", async () => { await supabaseClient.auth.signOut(); menu.hidden = true; });
-  menu.append(profile, logout); button.addEventListener("click", () => { menu.hidden = !menu.hidden; button.setAttribute("aria-expanded", String(!menu.hidden)); });
-  wrapper.append(button, menu); area.append(wrapper);
-  const displayName = currentProfile?.full_name?.trim();
-  document.querySelector("#welcome-line").textContent = `WELCOME BACK, ${(displayName || currentUser.email.split("@")[0]).toUpperCase()} · YOUR LEARNING SPACE`;
-  document.querySelector("#sync-label").textContent = "Synced to your Supabase account";
-}
-
-async function syncProfile() {
-  if (!currentUser || !supabaseClient) return;
-  const { data, error } = await supabaseClient.from("profiles").select("id,full_name,preferred_language,theme,updated_at").eq("id", currentUser.id).maybeSingle();
-  if (error) { showToast("Profile settings are unavailable. Check the Supabase schema and RLS policies."); return; }
-  currentProfile = data || { id: currentUser.id, full_name: currentUser.user_metadata?.full_name || "", preferred_language: "en-IN", theme: localStorage.getItem("vidyavaani-theme") || "light" };
-  if (!data) {
-    const created = await supabaseClient.from("profiles").upsert(currentProfile, { onConflict: "id" });
-    if (created.error) showToast("Your account is ready, but profile defaults could not be stored yet.");
-  }
-  document.querySelector("#profile-name").value = currentProfile.full_name || "";
-  document.querySelector("#profile-language").value = currentProfile.preferred_language || "en-IN";
-  applyTheme(currentProfile.theme || localStorage.getItem("vidyavaani-theme") || "light");
-  languageInput.value = currentProfile.preferred_language || "en-IN";
-  headerLanguage.value = languageInput.value;
-  renderUser();
-  await loadHistory();
-}
-async function initSupabase() {
-  try {
-    const config = await requestJson("/config");
-    const supabaseUrl = String(config.supabase_url || "").trim();
-    const supabaseAnonKey = String(config.supabase_anon_key || "").trim();
-    if (!supabaseUrl || !supabaseAnonKey || !window.supabase?.createClient) {
-      document.querySelector("#sync-label").textContent = "Guest mode · Supabase not configured";
-      return;
-    }
-    supabaseClient = window.supabase.createClient(supabaseUrl, supabaseAnonKey);
-    const { data: { session } } = await supabaseClient.auth.getSession();
-    currentUser = session?.user || null;
-    renderUser();
-    if (currentUser) await syncProfile();
-    supabaseClient.auth.onAuthStateChange((_event, sessionUpdate) => {
-      currentUser = sessionUpdate?.user || null;
-      if (!currentUser) { currentProfile = null; historyRows = []; renderHistory(); renderUser(); }
-      else { void syncProfile(); }
-    });
-  } catch {
-    document.querySelector("#sync-label").textContent = "Guest mode · account sync unavailable";
-  }
-}
-document.querySelector("#auth-open").addEventListener("click", () => authDialog.showModal());
-function setAuthMode(mode) {
-  authMode = mode;
-  const signup = mode === "signup";
-  document.querySelector("#signin-tab").classList.toggle("active", !signup);
-  document.querySelector("#signup-tab").classList.toggle("active", signup);
-  document.querySelector("#signin-tab").setAttribute("aria-selected", String(!signup));
-  document.querySelector("#signup-tab").setAttribute("aria-selected", String(signup));
-  document.querySelector("#auth-name-wrap").hidden = !signup;
-  document.querySelector("#auth-name").required = signup;
-  document.querySelector("#auth-password").autocomplete = signup ? "new-password" : "current-password";
-  document.querySelector("#auth-submit").textContent = signup ? "Create account" : "Sign in";
-  document.querySelector("#auth-message").textContent = "";
-}
-document.querySelector("#signin-tab").addEventListener("click", () => setAuthMode("signin"));
-document.querySelector("#signup-tab").addEventListener("click", () => setAuthMode("signup"));
-document.querySelector("#auth-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  if (!supabaseClient) { document.querySelector("#auth-message").textContent = "Account sync is not configured yet. You can still learn as a guest."; return; }
-  const email = document.querySelector("#auth-email").value.trim();
-  const password = document.querySelector("#auth-password").value;
-  const message = document.querySelector("#auth-message");
-  const button = document.querySelector("#auth-submit");
-  busy(button, true, authMode === "signup" ? "Creating account…" : "Signing in…");
-  try {
-    if (authMode === "signup") {
-      const fullName = document.querySelector("#auth-name").value.trim();
-      const { data, error } = await supabaseClient.auth.signUp({ email, password, options: { data: { full_name: fullName }, emailRedirectTo: window.location.origin } });
-      if (error) throw error;
-      if (!data.session) { message.textContent = "Account created. Check your email to confirm, then sign in."; return; }
-      authDialog.close(); showToast("Your account is ready.");
-    } else {
-      const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
-      if (error) throw error;
-      authDialog.close(); showToast("Welcome back.");
-    }
-  } catch (error) { message.textContent = error.message || "Authentication failed. Please try again."; message.classList.add("error-text"); }
-  finally { busy(button, false); }
-});
-
-function openProfile() {
-  if (!needsAuth()) return;
-  document.querySelector("#profile-name").value = currentProfile?.full_name || "";
-  document.querySelector("#profile-language").value = currentProfile?.preferred_language || languageInput.value;
-  document.querySelector("#profile-theme").value = document.documentElement.dataset.theme;
-  document.querySelector("#profile-message").textContent = "";
-  profileDialog.showModal();
-}
-document.querySelector("#profile-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  if (!needsAuth()) return;
-  const fullName = document.querySelector("#profile-name").value.trim();
-  const preferredLanguage = document.querySelector("#profile-language").value;
-  const theme = document.querySelector("#profile-theme").value;
-  const profile = { id: currentUser.id, full_name: fullName, preferred_language: preferredLanguage, theme, updated_at: new Date().toISOString() };
-  const { error } = await supabaseClient.from("profiles").upsert(profile, { onConflict: "id" });
-  if (error) { document.querySelector("#profile-message").textContent = "Could not save preferences. Check Supabase setup and try again."; return; }
-  currentProfile = profile; applyTheme(theme); languageInput.value = preferredLanguage; headerLanguage.value = preferredLanguage;
-  renderUser(); profileDialog.close(); showToast("Your preferences are saved.");
-});
-document.querySelector("#theme-toggle").addEventListener("click", async () => {
+document.querySelector("#theme-toggle").addEventListener("click", () => {
   const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
   applyTheme(next);
-  if (currentUser && supabaseClient) {
-    currentProfile = { ...(currentProfile || {}), id: currentUser.id, theme: next, updated_at: new Date().toISOString() };
-    const { error } = await supabaseClient.from("profiles").upsert(currentProfile, { onConflict: "id" });
-    if (error) showToast("Theme changed here. It could not sync to your profile yet.");
-  }
 });
 
 const shareTopic = new URLSearchParams(window.location.search).get("topic");
 const shareLanguage = new URLSearchParams(window.location.search).get("language");
 if (shareTopic) { topicInput.value = shareTopic.slice(0, 300); topicInput.dispatchEvent(new Event("input")); }
-if (LANGUAGES.some(([code]) => code === shareLanguage)) { languageInput.value = shareLanguage; headerLanguage.value = shareLanguage; }
-initSupabase();
+if (LANGUAGES.some(([code]) => code === shareLanguage)) { languageInput.value = shareLanguage; languageInput.dispatchEvent(new Event("change")); }
+loadHistory();
