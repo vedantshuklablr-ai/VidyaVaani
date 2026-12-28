@@ -1,6 +1,8 @@
 # VidyaVaani
 
-**Learn anything in your language.** VidyaVaani is a small, welcoming learning app for people who want a clear introduction to a topic in English, Hindi, or Kannada.
+**Learn anything in your language.** VidyaVaani is a small, welcoming learning app for people who want a clear introduction to a topic in English or an Indian language.
+
+**Live app:** <https://vidyavaani-seven.vercel.app>
 
 ## The problem
 
@@ -9,8 +11,9 @@ People often meet unfamiliar ideas in language that feels too technical or dista
 ## Features
 
 - Ask about a topic by typing or recording a spoken question.
-- Choose English, Hindi, or Kannada.
+- Choose English or any of 22 Indian languages: Assamese, Bengali, Bodo, Dogri, Gujarati, Hindi, Kannada, Kashmiri, Konkani, Maithili, Malayalam, Manipuri, Marathi, Nepali, Odia, Punjabi, Sanskrit, Santali, Sindhi, Tamil, Telugu, or Urdu.
 - Read an explanation limited to 99 words and listen to its audio version.
+- Sarvam speech input supports all 22 Indian languages and English. Sarvam `bulbul:v3` audio output supports Bengali, Gujarati, Hindi, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil, Telugu, and English; other languages keep text, simpler explanations, quizzes, and voice input, with a clear audio availability message.
 - Ask for a simpler explanation.
 - Generate a three-question multiple-choice quiz and see a score with feedback.
 - Record voice questions for up to 25 seconds. The browser records WebM or OGG where supported; the Sarvam speech endpoint also accepts WAV, MP3, AAC, and MP4. Uploads are limited to 8 MB.
@@ -21,7 +24,7 @@ People often meet unfamiliar ideas in language that feels too technical or dista
 
 - `sarvam-105b` creates explanations, simpler explanations, and quiz questions.
 - `bulbul:v3` creates speech audio.
-- `saaras:v4` transcribes voice questions.
+- `saaras:v4` transcribes voice questions in 22 Indian languages and English.
 - FastAPI, plain HTML/CSS/JavaScript, and the official `sarvamai` Python SDK.
 
 ## Run locally

@@ -57,12 +57,26 @@ function renderExplanation(data, topic, language) {
   currentExplanation = data.explanation;
   currentLanguage = language;
   answerText.textContent = data.explanation;
-  answerAudio.src = `data:audio/wav;base64,${data.audio_base64}`;
-  document.querySelector("#result-language").textContent = ({"en-IN":"English", "hi-IN":"Hindi", "kn-IN":"Kannada"})[language];
+  setAudio(data.audio_base64);
+  document.querySelector("#result-language").textContent = languageInput.selectedOptions[0].textContent;
   document.querySelector("#result-title").textContent = topic;
   quizArea.hidden = true;
   quizArea.replaceChildren();
   result.hidden = false;
+}
+
+function setAudio(audioBase64) {
+  const unavailable = document.querySelector("#audio-unavailable");
+  if (audioBase64) {
+    answerAudio.src = `data:audio/wav;base64,${audioBase64}`;
+    answerAudio.hidden = false;
+    unavailable.hidden = true;
+  } else {
+    answerAudio.removeAttribute("src");
+    answerAudio.load();
+    answerAudio.hidden = true;
+    unavailable.hidden = false;
+  }
 }
 
 explainButton.addEventListener("click", async () => {
@@ -92,7 +106,7 @@ document.querySelector("#simpler-btn").addEventListener("click", async (event) =
     });
     currentExplanation = data.explanation;
     answerText.textContent = data.explanation;
-    answerAudio.src = `data:audio/wav;base64,${data.audio_base64}`;
+    setAudio(data.audio_base64);
   } catch (error) { showError(error); }
   finally { busy(button, false); }
 });

@@ -16,7 +16,31 @@ load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
-LANGUAGE_NAMES = {"en-IN": "English", "hi-IN": "Hindi", "kn-IN": "Kannada"}
+LANGUAGE_NAMES = {
+    "as-IN": "Assamese",
+    "bn-IN": "Bengali",
+    "brx-IN": "Bodo",
+    "doi-IN": "Dogri",
+    "en-IN": "English",
+    "gu-IN": "Gujarati",
+    "hi-IN": "Hindi",
+    "kn-IN": "Kannada",
+    "ks-IN": "Kashmiri",
+    "kok-IN": "Konkani",
+    "mai-IN": "Maithili",
+    "ml-IN": "Malayalam",
+    "mni-IN": "Manipuri",
+    "mr-IN": "Marathi",
+    "ne-IN": "Nepali",
+    "od-IN": "Odia",
+    "pa-IN": "Punjabi",
+    "sa-IN": "Sanskrit",
+    "sat-IN": "Santali",
+    "sd-IN": "Sindhi",
+    "ta-IN": "Tamil",
+    "te-IN": "Telugu",
+    "ur-IN": "Urdu",
+}
 app = FastAPI(title="VidyaVaani", description="Learn anything in your language")
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 

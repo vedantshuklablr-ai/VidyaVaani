@@ -15,6 +15,12 @@ class SarvamError(Exception):
     """Safe error message suitable for the web UI."""
 
 
+TTS_LANGUAGES = {
+    "bn-IN", "en-IN", "gu-IN", "hi-IN", "kn-IN", "ml-IN",
+    "mr-IN", "od-IN", "pa-IN", "ta-IN", "te-IN",
+}
+
+
 def _client():
     api_key = os.getenv("SARVAM_API_KEY")
     if not api_key:
@@ -55,6 +61,8 @@ def explain_topic(topic: str, language_name: str, language_code: str, simpler: b
             max_tokens=320,
         )
         explanation = _under_100_words(_get_text(response))
+        if language_code not in TTS_LANGUAGES:
+            return explanation, None
         speech = client.text_to_speech.convert(
             text=explanation,
             language_code=language_code,
