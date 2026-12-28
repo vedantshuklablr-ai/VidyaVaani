@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f4ed">
+  <meta name="description" content="A welcoming way to learn new ideas in English, Hindi, or Kannada.">
+  <title>VidyaVaani — Learn in your language</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="wordmark" href="/" aria-label="VidyaVaani home">VidyaVaani</a>
+    <span class="top-note">Learn anything in your language</span>
+  </header>
+
+  <main class="page">
+    <section class="intro" aria-labelledby="page-title">
+      <p class="eyebrow">YOUR LEARNING SPACE</p>
+      <h1 id="page-title">Curiosity starts<br>with a question.</h1>
+      <p class="intro-copy">Explore a new idea in words that feel familiar. Start with any topic you have been wondering about.</p>
+    </section>
+
+    <section class="workspace" aria-label="Ask a learning question">
+      <div class="field-row">
+        <label for="language">I’d like to learn in</label>
+        <select id="language" name="language">
+          <option value="en-IN">English</option>
+          <option value="hi-IN">Hindi</option>
+          <option value="kn-IN">Kannada</option>
+        </select>
+      </div>
+      <label class="topic-label" for="topic">What are you curious about?</label>
+      <textarea id="topic" maxlength="300" rows="2" placeholder="For example, how do plants make their own food?" aria-describedby="topic-help"></textarea>
+      <div class="form-footer">
+        <span id="topic-help">A few words is enough to get started.</span>
+        <span id="char-count" aria-live="polite">0 / 300</span>
+      </div>
+      <div class="actions">
+        <button id="explain-btn" class="button button-primary" type="button">Explain</button>
+        <button id="record-btn" class="button button-secondary" type="button" aria-pressed="false">Microphone · Speak</button>
+      </div>
+      <p id="record-status" class="record-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section id="result" class="result-card" aria-live="polite" hidden>
+      <div class="result-heading">
+        <div>
+          <p class="eyebrow">YOUR EXPLANATION</p>
+          <h2 id="result-title">A new idea, made clear.</h2>
+        </div>
+        <span class="language-chip" id="result-language"></span>
+      </div>
+      <p id="answer-text" class="answer-text"></p>
+      <audio id="answer-audio" controls preload="none" aria-label="Listen to the explanation"></audio>
+      <div class="result-actions">
+        <button id="simpler-btn" class="button button-secondary" type="button">Make it simpler</button>
+        <button id="quiz-btn" class="button button-primary" type="button">Take 3-Question Quiz</button>
+      </div>
+      <div id="quiz-area" class="quiz-area" hidden></div>
+    </section>
+    <p id="global-status" class="global-status" role="status" aria-live="polite"></p>
+  </main>
+
+  <footer class="footer"><span>Made for curious minds.</span><span>Learn at your own pace.</span></footer>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

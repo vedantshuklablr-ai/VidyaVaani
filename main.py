@@ -1,0 +1,117 @@
+"""VidyaVaani FastAPI application."""
+
+from collections import defaultdict, deque
+from pathlib import Path
+import time
+
+from dotenv import load_dotenv
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from sarvam_client import SarvamError, explain_topic, generate_quiz, transcribe_audio
+
+load_dotenv()
+
+BASE_DIR = Path(__file__).resolve().parent
+STATIC_DIR = BASE_DIR / "static"
+LANGUAGE_NAMES = {"en-IN": "English", "hi-IN": "Hindi", "kn-IN": "Kannada"}
+app = FastAPI(title="VidyaVaani", description="Learn anything in your language")
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+# Lightweight repeat-request limit. Shared storage such as Redis is recommended at scale.
+_request_times = defaultdict(deque)
+_rate_limit = 12
+_rate_window = 60
+
+
+class ExplainRequest(BaseModel):
+    topic: str = Field(min_length=1, max_length=300)
+    language: str
+    simpler: bool = False
+
+
+class QuizRequest(BaseModel):
+    topic: str = Field(min_length=1, max_length=300)
+    explanation: str = Field(min_length=1, max_length=2000)
+    language: str
+
+
+def _rate_limit_request(request: Request):
+    now = time.monotonic()
+    address = request.client.host if request.client else "unknown"
+    history = _request_times[address]
+    while history and now - history[0] > _rate_window:
+        history.popleft()
+    if len(history) >= _rate_limit:
+        raise HTTPException(status_code=429, detail="Too many requests. Please wait a moment and try again.")
+    history.append(now)
+
+
+def _language(language: str) -> str:
+    if language not in LANGUAGE_NAMES:
+        raise HTTPException(status_code=400, detail="Choose English, Hindi, or Kannada.")
+    return language
+
+
+def _raise_service_error(exc: Exception):
+    message = str(exc) if isinstance(exc, SarvamError) else "The learning service is unavailable. Please try again."
+    raise HTTPException(status_code=502, detail=message) from exc
+
+
+@app.get("/", include_in_schema=False)
+def home():
+    return FileResponse(STATIC_DIR / "index.html")
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.post("/transcribe")
+async def transcribe(request: Request, audio: UploadFile = File(...), language: str = Form("en-IN")):
+    _rate_limit_request(request)
+    language_code = _language(language)
+    accepted_types = {
+        "audio/webm", "audio/ogg", "audio/wav", "audio/x-wav", "audio/mpeg",
+        "audio/mp3", "audio/mp4", "audio/aac", "audio/flac", "application/octet-stream",
+    }
+    media_type = (audio.content_type or "").split(";")[0].lower()
+    if media_type and media_type not in accepted_types:
+        raise HTTPException(status_code=415, detail="Use a WebM, OGG, WAV, MP3, AAC, or MP4 recording.")
+    data = await audio.read(8 * 1024 * 1024 + 1)
+    if len(data) > 8 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="That recording is too large. Please record a shorter question.")
+    if not data:
+        raise HTTPException(status_code=400, detail="No audio was received. Please record your question again.")
+    try:
+        transcript = transcribe_audio(data, audio.filename or "question.webm", media_type or "audio/webm", language_code)
+        return {"transcript": transcript}
+    except Exception as exc:
+        _raise_service_error(exc)
+
+
+@app.post("/explain")
+def explain(payload: ExplainRequest, request: Request):
+    _rate_limit_request(request)
+    code = _language(payload.language)
+    if not payload.topic.strip():
+        raise HTTPException(status_code=400, detail="Enter a topic to get started.")
+    try:
+        text, audio = explain_topic(payload.topic.strip(), LANGUAGE_NAMES[code], code, payload.simpler)
+        return {"explanation": text, "audio_base64": audio}
+    except Exception as exc:
+        _raise_service_error(exc)
+
+
+@app.post("/quiz")
+def quiz(payload: QuizRequest, request: Request):
+    _rate_limit_request(request)
+    code = _language(payload.language)
+    try:
+        return {"questions": generate_quiz(payload.topic.strip(), payload.explanation.strip(), LANGUAGE_NAMES[code])}
+    except Exception as exc:
+        _raise_service_error(exc)
+
