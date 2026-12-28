@@ -18,17 +18,26 @@ class SarvamError(Exception):
 
 TTS_LANGUAGES = {
     "bn-IN", "en-IN", "gu-IN", "hi-IN", "kn-IN", "ml-IN",
-    "mr-IN", "od-IN", "pa-IN", "ta-IN", "te-IN",
+    "mr-IN", "od-IN", "pa-IN", "ta-IN", "te-IN", "bgc-IN",
 }
 BHASHINI_TTS = "Bhashini/IITM/TTS"
 BHASHINI_LANGUAGE_CODES = {
-    "as-IN": "as", "bn-IN": "bn", "brx-IN": "brx", "doi-IN": "doi",
+    "as-IN": "as", "bgc-IN": "hi", "bn-IN": "bn", "brx-IN": "brx", "doi-IN": "doi",
     "en-IN": "en", "gu-IN": "gu", "hi-IN": "hi", "kn-IN": "kn",
     "ks-IN": "ks", "kok-IN": "kok", "mai-IN": "mai", "ml-IN": "ml",
     "mni-IN": "mni", "mr-IN": "mr", "ne-IN": "ne", "od-IN": "or",
     "pa-IN": "pa", "sa-IN": "sa", "sat-IN": "sat", "sd-IN": "sd",
     "ta-IN": "ta", "te-IN": "te", "ur-IN": "ur",
 }
+
+# Sarvam's speech endpoints do not expose a Haryanvi code. Haryanvi text
+# generation stays distinct, while speech uses the Hindi locale as the closest
+# supported option for both transcription and audio normalization.
+SPEECH_LANGUAGE_CODES = {"bgc-IN": "hi-IN"}
+
+
+def _speech_language_code(language_code: str) -> str:
+    return SPEECH_LANGUAGE_CODES.get(language_code, language_code)
 
 JARVIS_TTS_SPEAKERS = {
     "en-IN": "shubh_en_narration_gentle",
@@ -198,7 +207,7 @@ def explain_topic(topic: str, language_name: str, language_code: str, simpler: b
             try:
                 if client is None:
                     client = _client()
-                speech = _convert_speech(client, explanation, language_code)
+                speech = _convert_speech(client, explanation, _speech_language_code(language_code))
                 if not speech.audios:
                     raise ValueError("No audio returned")
                 return explanation, speech.audios[0]
@@ -229,7 +238,7 @@ def transcribe_audio(data: bytes, filename: str, content_type: str, language_cod
             file=(filename, audio_file, content_type),
             model="saaras:v4",
             mode="transcribe",
-            language_code=language_code,
+            language_code=_speech_language_code(language_code),
             input_audio_codec=codec,
         )
         transcript = response.transcript or ""
@@ -366,7 +375,7 @@ def _book_audio(text: str, language_code: str, client=None) -> str:
     if language_code in TTS_LANGUAGES:
         try:
             active_client = client or _client()
-            speech = _convert_speech(active_client, text, language_code)
+            speech = _convert_speech(active_client, text, _speech_language_code(language_code))
             if speech.audios:
                 return speech.audios[0]
         except Exception:

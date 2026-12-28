@@ -1,6 +1,6 @@
 # VidyaVaani
 
-**Learn anything in your language.** VidyaVaani gives beginners short explanations, voice input, audio, and quizzes in English and 22 Indian languages. Learning history, bookmarks, and preferences save in the browser, so people can start right away without an account.
+**Learn anything in your language.** VidyaVaani gives beginners short explanations, voice input, audio, and quizzes in English and 23 Indian languages, including Haryanvi. Learning history, bookmarks, and preferences save in the browser, so people can start right away without an account.
 
 Live app: <https://vidyavaani-seven.vercel.app>
 
@@ -11,7 +11,7 @@ New ideas can feel distant when they are introduced with technical words or in a
 ## Features
 
 - Type or speak a question and get an explanation under 100 words.
-- Choose English or one of 22 Indian languages, with native scripts shown in the language selectors.
+- Choose English or one of 23 Indian languages, including Haryanvi, with native scripts shown in the language selectors.
 - Ask for a simpler explanation, listen to available speech audio, and download the WAV file.
 - Make a three-question multiple-choice quiz and see a score.
 - Automatic browser-local learning history, searchable saved topics/bookmarks, and persistent language, theme, and reader text-size preferences.
@@ -23,6 +23,7 @@ New ideas can feel distant when they are introduced with technical words or in a
 - Gemini `gemini-4-carbon`: optional backend fallback for explanations and quizzes only when the Sarvam text call fails. Set `GEMINI_API_KEY` to enable it; Sarvam remains the primary provider.
 - Sarvam `saaras:v4`: voice transcription for the supported Indian languages.
 - Sarvam `bulbul:v3`: speech output for its supported languages.
+- Haryanvi text uses the Haryanvi language prompt; voice input and speech output use Sarvam's Hindi locale because its speech APIs do not list a Haryanvi-specific code.
 - BHASHINI `Bhashini/IITM/TTS`: configured as an optional TTS fallback for additional languages. Add a separate `BHASHINI_API_KEY` if available; without it, text explanations still work.
 
 ## Local setup

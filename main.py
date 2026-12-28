@@ -21,6 +21,7 @@ from sarvam_client import SarvamError, explain_topic, generate_quiz, read_book, 
 STATIC_DIR = BASE_DIR / "static"
 LANGUAGE_NAMES = {
     "as-IN": "Assamese",
+    "bgc-IN": "Haryanvi",
     "bn-IN": "Bengali",
     "brx-IN": "Bodo",
     "doi-IN": "Dogri",

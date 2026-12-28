@@ -1,6 +1,6 @@
 const LANGUAGES = [
   ["en-IN", "English", "English"], ["as-IN", "Assamese", "অসমীয়া"],
-  ["bn-IN", "Bengali", "বাংলা"], ["brx-IN", "Bodo", "बड़ो"],
+  ["bgc-IN", "Haryanvi", "हरियाणवी"], ["bn-IN", "Bengali", "বাংলা"], ["brx-IN", "Bodo", "बड़ो"],
   ["doi-IN", "Dogri", "डोगरी"], ["gu-IN", "Gujarati", "ગુજરાતી"],
   ["hi-IN", "Hindi", "हिन्दी"], ["kn-IN", "Kannada", "ಕನ್ನಡ"],
   ["ks-IN", "Kashmiri", "کٲشُر"], ["kok-IN", "Konkani", "कोंकणी"],
