@@ -402,11 +402,13 @@ async function syncProfile() {
 async function initSupabase() {
   try {
     const config = await requestJson("/config");
-    if (!config.supabase_url || !config.supabase_anon_key || !window.supabase?.createClient) {
+    const supabaseUrl = String(config.supabase_url || "").trim();
+    const supabaseAnonKey = String(config.supabase_anon_key || "").trim();
+    if (!supabaseUrl || !supabaseAnonKey || !window.supabase?.createClient) {
       document.querySelector("#sync-label").textContent = "Guest mode · Supabase not configured";
       return;
     }
-    supabaseClient = window.supabase.createClient(config.supabase_url, config.supabase_anon_key);
+    supabaseClient = window.supabase.createClient(supabaseUrl, supabaseAnonKey);
     const { data: { session } } = await supabaseClient.auth.getSession();
     currentUser = session?.user || null;
     renderUser();

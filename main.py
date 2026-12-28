@@ -98,9 +98,12 @@ def health():
 @app.get("/config")
 def public_config():
     """Expose only browser-safe Supabase project settings."""
+    def clean_setting(name: str) -> str:
+        return os.getenv(name, "").strip().strip("\"'").strip()
+
     return {
-        "supabase_url": os.getenv("SUPABASE_URL", ""),
-        "supabase_anon_key": os.getenv("SUPABASE_ANON_KEY", ""),
+        "supabase_url": clean_setting("SUPABASE_URL"),
+        "supabase_anon_key": clean_setting("SUPABASE_ANON_KEY"),
     }
 
 
