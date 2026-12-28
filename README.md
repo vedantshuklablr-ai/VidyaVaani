@@ -59,10 +59,6 @@ The app saves up to 100 recent explanations, bookmarks, selected language, theme
 2. In **Project Settings → Environment Variables**, add `SARVAM_API_KEY`. Add `GEMINI_API_KEY` to enable the optional text fallback and `BHASHINI_API_KEY` for additional TTS coverage. Use Production, Preview, and Development as needed.
 3. Redeploy after setting variables.
 
-## Deploy to Render
-
-This repository includes [`render.yaml`](render.yaml). Create a Render Blueprint from the repository, then add `SARVAM_API_KEY` in the service environment. Add `GEMINI_API_KEY` for the optional text fallback and `BHASHINI_API_KEY` for additional TTS coverage. Render installs `requirements.txt`, starts Uvicorn, and checks `/health`.
-
 ## Push to GitHub
 
 ```powershell
