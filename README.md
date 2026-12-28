@@ -1,37 +1,34 @@
 # VidyaVaani
 
-**Learn anything in your language.** VidyaVaani is a small, welcoming learning app for people who want a clear introduction to a topic in English or an Indian language.
+**Learn anything in your language.** VidyaVaani gives beginners short explanations, voice input, audio, and quizzes in English and 22 Indian languages. It also supports optional Supabase accounts for private learning history, bookmarks, and preferences.
 
-**Live app:** <https://vidyavaani-seven.vercel.app>
+Live app: <https://vidyavaani-seven.vercel.app>
 
-## The problem
+## Problem
 
-People often meet unfamiliar ideas in language that feels too technical or distant. VidyaVaani gives beginners a short explanation in a familiar language, lets them listen, and offers a quick way to check what they understood.
+New ideas can feel distant when they are introduced with technical words or in an unfamiliar language. VidyaVaani offers a clear first explanation in a language the learner chooses, with audio and a short quiz to help make the idea stick.
 
 ## Features
 
-- Ask about a topic by typing or recording a spoken question.
-- Choose English or any of 22 Indian languages: Assamese, Bengali, Bodo, Dogri, Gujarati, Hindi, Kannada, Kashmiri, Konkani, Maithili, Malayalam, Manipuri, Marathi, Nepali, Odia, Punjabi, Sanskrit, Santali, Sindhi, Tamil, Telugu, or Urdu.
-- Read an explanation limited to 99 words and listen to its audio version in all 22 listed Indian languages and English. Sarvam `bulbul:v3` supplies audio in 10 Indian languages and English; BHASHINI `Bhashini/IITM/TTS` supplies the other languages.
-- Ask for a simpler explanation.
-- Generate a three-question multiple-choice quiz and see a score with feedback.
-- Record voice questions for up to 25 seconds. The browser records WebM or OGG where supported; the Sarvam speech endpoint also accepts WAV, MP3, AAC, and MP4. Uploads are limited to 8 MB.
-- Responsive layout, keyboard focus states, labels, and live status messages.
-- Request validation, a per-process limit of 12 requests per minute per client, and friendly errors.
+- Type or speak a question and get an explanation under 100 words.
+- Choose English or one of 22 Indian languages, with native scripts shown in the language selectors.
+- Ask for a simpler explanation, listen to available speech audio, and download the WAV file.
+- Make a three-question multiple-choice quiz and see a score.
+- Optional Supabase email/password authentication, profile preferences, history search, bookmarks, and light/dark theme sync.
+- Guests can use the learning features without signing in. Supabase credentials and the SQL schema are needed for account sync.
+- Accessible labels and keyboard focus, responsive layout, clear loading/error states, and bounded requests.
 
-## Models and stack
+## Models and services
 
-- `sarvam-105b` creates explanations, simpler explanations, and quiz questions.
-- `bulbul:v3` creates speech audio.
-- BHASHINI `Bhashini/IITM/TTS` supplies speech audio in the remaining supported languages. It requires a separate BHASHINI inference API key.
-- `saaras:v4` transcribes voice questions in 22 Indian languages and English.
-- FastAPI, plain HTML/CSS/JavaScript, and the official `sarvamai` Python SDK.
+- Sarvam `sarvam-105b`: explanations and quiz questions.
+- Sarvam `saaras:v4`: voice transcription for the supported Indian languages.
+- Sarvam `bulbul:v3`: speech output for its supported languages.
+- BHASHINI `Bhashini/IITM/TTS`: configured as an optional TTS fallback for additional languages. Add a separate `BHASHINI_API_KEY` if available; without it, text explanations still work.
+- Supabase Auth and Postgres: optional identity and per-user data protected by Row Level Security (RLS). The browser uses only the public anon key; there is no service-role key in this app.
 
-## Run locally
+## Local setup
 
-Requires Python 3.12 and a Sarvam API key.
-
-### PowerShell
+Requires Python 3.12 or newer.
 
 ```powershell
 cd C:\path\to\VidyaVaani
@@ -42,43 +39,45 @@ Copy-Item .env.example .env
 notepad .env
 ```
 
-Set `SARVAM_API_KEY` in `.env` to the key from your Sarvam account and `BHASHINI_API_KEY` to your inference key from the BHASHINI developer portal. The Sarvam key is needed for explanations, quizzes, voice input, and Sarvam audio. BHASHINI audio fills the TTS language gaps. Both keys are loaded by the backend and never sent to the browser. Do not commit `.env`.
+Set `SARVAM_API_KEY` in `.env`. For speech in additional languages, set `BHASHINI_API_KEY` too. To enable sign-in and synced user data, create a Supabase project and set `SUPABASE_URL` and `SUPABASE_ANON_KEY` as described below. Never put a service-role key in `.env.example`, frontend code, or browser storage.
+
+Run the Supabase SQL in the next section, then start the app:
 
 ```powershell
 uvicorn main:app --reload
 ```
 
-Visit <http://127.0.0.1:8000>. Check the backend with <http://127.0.0.1:8000/health>.
+Open <http://127.0.0.1:8000>. Backend health check: <http://127.0.0.1:8000/health>. The public browser configuration endpoint is <http://127.0.0.1:8000/config>; it returns only the Supabase project URL and anon key.
 
-## Deploy on Render
+## Supabase setup
 
-1. Push this project to a GitHub repository (steps below).
-2. In Render, choose **New → Blueprint** and select the repository. Render reads `render.yaml`. You can also create a **Web Service** manually with build command `pip install -r requirements.txt`, start command `uvicorn main:app --host 0.0.0.0 --port $PORT`, and health check path `/health`.
-3. In the service's **Environment** settings, add `SARVAM_API_KEY` with your Sarvam key. Keep it there rather than in the repository.
-4. Deploy and open the `onrender.com` URL.
+1. Create a project at [supabase.com](https://supabase.com).
+2. In **SQL Editor**, run the contents of [`supabase_schema.sql`](supabase_schema.sql). It creates `profiles` and `learning_history`, enables RLS, and adds per-user read, insert, update, and delete policies.
+3. Copy the project URL and **anon/public** key from **Project Settings → API**. Add them to `.env` as `SUPABASE_URL` and `SUPABASE_ANON_KEY`.
+4. In **Authentication → URL Configuration**, add your local app URL (`http://127.0.0.1:8000`) and deployed Vercel URL to the allowed redirect URLs if email confirmation is enabled.
+5. Refresh the app and create an account. Each user's profile and learning rows are scoped by `auth.uid()` in RLS.
 
-## Deploy on Vercel
+The SQL file can be run again safely: table/index creation is idempotent and the named policies are replaced. Sign-in and database sync stay unavailable until the Supabase URL, anon key, and schema are configured. Guest explanations remain available.
 
-1. Import the GitHub repository as a new Vercel project. Keep the project root set to this repository's root; Vercel detects the FastAPI `app` in `main.py` and installs from `requirements.txt`.
-2. In **Project Settings → Environment Variables**, add `SARVAM_API_KEY` and `BHASHINI_API_KEY` for the Production, Preview, and/or Development environments you plan to use. Save and redeploy after adding them. Without the BHASHINI key, explanations still work for every language, but audio for languages outside Sarvam's TTS coverage is unavailable.
-3. Open the deployment URL. The app serves the HTML interface and API from the same FastAPI app. The Vercel configuration routes requests to the `main.py` Python function and includes the `static/` assets.
+## Deploy to Vercel
 
-## Push to a public GitHub repository
+1. Import the GitHub repository in Vercel. Keep the project root at the repository root; [`vercel.json`](vercel.json) routes requests to the FastAPI app and includes `static/`.
+2. In **Project Settings → Environment Variables**, add `SARVAM_API_KEY`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY`. Add `BHASHINI_API_KEY` if you have one for the additional TTS fallback. Use Production, Preview, and Development as needed.
+3. Redeploy after setting variables. Add the production URL to Supabase's allowed redirect URLs.
 
-Create an empty public repository on GitHub, then from this project folder:
+`/config` intentionally exposes only the Supabase URL and anon/public key needed by the browser SDK. It never returns the Sarvam key or any service-role key. RLS is what protects each user's data; the anon key is designed to be public.
+
+## Deploy to Render
+
+This repository includes [`render.yaml`](render.yaml). Create a Render Blueprint from the repository, then add `SARVAM_API_KEY`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY` in the service environment. Add `BHASHINI_API_KEY` if available. Render installs `requirements.txt`, starts Uvicorn, and checks `/health`.
+
+## Push to GitHub
 
 ```powershell
-git init
-git add .
 git status
-git commit -m "Build VidyaVaani learning app"
-git branch -M main
-git remote add origin https://github.com/vedantshuklablr-ai/VidyaVaani.git
-git push -u origin main
+git add .
+git commit -m "Add Supabase auth, history, all Indian languages, and UI upgrade"
+git push
 ```
 
-Before committing, confirm `.env` does not appear in `git status`. `.gitignore` excludes it. If Git prompts for authentication, use GitHub's browser sign-in or a configured credential manager.
-
-## Notes
-
-The in-memory rate limit is a lightweight guard for a hackathon app. On serverless deployments, limits are per running instance rather than shared across every instance. For a public production service, use a shared rate limiter such as Redis. Voice recording requires microphone permission and a secure browser context; `localhost` is treated as secure for local development.
+`.env`, `.env.local`, and local virtual environments are ignored. Check `git status` before pushing and keep all secret values out of commits and screenshots.

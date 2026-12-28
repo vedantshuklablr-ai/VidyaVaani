@@ -1,6 +1,7 @@
 """VidyaVaani FastAPI application."""
 
 from collections import defaultdict, deque
+import os
 from pathlib import Path
 import time
 
@@ -75,7 +76,7 @@ def _rate_limit_request(request: Request):
 
 def _language(language: str) -> str:
     if language not in LANGUAGE_NAMES:
-        raise HTTPException(status_code=400, detail="Choose English, Hindi, or Kannada.")
+        raise HTTPException(status_code=400, detail="Choose one of the listed supported languages.")
     return language
 
 
@@ -92,6 +93,15 @@ def home():
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/config")
+def public_config():
+    """Expose only browser-safe Supabase project settings."""
+    return {
+        "supabase_url": os.getenv("SUPABASE_URL", ""),
+        "supabase_anon_key": os.getenv("SUPABASE_ANON_KEY", ""),
+    }
 
 
 @app.post("/transcribe")
