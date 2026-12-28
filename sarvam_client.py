@@ -1,6 +1,7 @@
 """Sarvam SDK calls used by VidyaVaani."""
 
 import base64
+import httpx
 import json
 import os
 from io import BytesIO
@@ -19,6 +20,48 @@ TTS_LANGUAGES = {
     "bn-IN", "en-IN", "gu-IN", "hi-IN", "kn-IN", "ml-IN",
     "mr-IN", "od-IN", "pa-IN", "ta-IN", "te-IN",
 }
+BHASHINI_TTS = "Bhashini/IITM/TTS"
+BHASHINI_LANGUAGE_CODES = {
+    "as-IN": "as", "bn-IN": "bn", "brx-IN": "brx", "doi-IN": "doi",
+    "en-IN": "en", "gu-IN": "gu", "hi-IN": "hi", "kn-IN": "kn",
+    "ks-IN": "ks", "kok-IN": "kok", "mai-IN": "mai", "ml-IN": "ml",
+    "mni-IN": "mni", "mr-IN": "mr", "ne-IN": "ne", "od-IN": "or",
+    "pa-IN": "pa", "sa-IN": "sa", "sat-IN": "sat", "sd-IN": "sd",
+    "ta-IN": "ta", "te-IN": "te", "ur-IN": "ur",
+}
+
+
+def _bhashini_speech(text: str, language_code: str):
+    api_key = os.getenv("BHASHINI_API_KEY")
+    if not api_key:
+        return None
+    payload = {
+        "pipelineTasks": [{
+            "taskType": "tts",
+            "config": {
+                "language": {"sourceLanguage": BHASHINI_LANGUAGE_CODES[language_code]},
+                "serviceId": BHASHINI_TTS,
+                "gender": "female",
+                "speed": 1.0,
+            },
+        }],
+        "inputData": {"input": [{"source": text}]},
+    }
+    try:
+        response = httpx.post(
+            "https://dhruva-api.bhashini.gov.in/services/inference/pipeline",
+            headers={"Authorization": api_key, "Content-Type": "application/json", "Accept": "*/*"},
+            json=payload,
+            timeout=45.0,
+        )
+        response.raise_for_status()
+        audio = response.json()["pipelineResponse"][0]["audio"][0]["audioContent"]
+        if not isinstance(audio, str) or not audio:
+            raise ValueError("Missing audio content")
+        base64.b64decode(audio, validate=True)
+        return audio
+    except Exception as exc:
+        raise SarvamError("Your explanation is ready, but speech audio could not be created for this language. Please try again.") from exc
 
 
 def _client():
@@ -61,17 +104,17 @@ def explain_topic(topic: str, language_name: str, language_code: str, simpler: b
             max_tokens=320,
         )
         explanation = _under_100_words(_get_text(response))
-        if language_code not in TTS_LANGUAGES:
-            return explanation, None
-        speech = client.text_to_speech.convert(
-            text=explanation,
-            language_code=language_code,
-            model="bulbul:v3",
-            output_audio_codec="wav",
-        )
-        if not speech.audios:
-            raise SarvamError("Your explanation is ready, but audio could not be created. Please try again.")
-        return explanation, speech.audios[0]
+        if language_code in TTS_LANGUAGES:
+            speech = client.text_to_speech.convert(
+                text=explanation,
+                language_code=language_code,
+                model="bulbul:v3",
+                output_audio_codec="wav",
+            )
+            if not speech.audios:
+                raise SarvamError("Your explanation is ready, but audio could not be created. Please try again.")
+            return explanation, speech.audios[0]
+        return explanation, _bhashini_speech(explanation, language_code)
     except SarvamError:
         raise
     except Exception as exc:

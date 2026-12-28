@@ -12,8 +12,7 @@ People often meet unfamiliar ideas in language that feels too technical or dista
 
 - Ask about a topic by typing or recording a spoken question.
 - Choose English or any of 22 Indian languages: Assamese, Bengali, Bodo, Dogri, Gujarati, Hindi, Kannada, Kashmiri, Konkani, Maithili, Malayalam, Manipuri, Marathi, Nepali, Odia, Punjabi, Sanskrit, Santali, Sindhi, Tamil, Telugu, or Urdu.
-- Read an explanation limited to 99 words and listen to its audio version.
-- Sarvam speech input supports all 22 Indian languages and English. Sarvam `bulbul:v3` audio output supports Bengali, Gujarati, Hindi, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil, Telugu, and English; other languages keep text, simpler explanations, quizzes, and voice input, with a clear audio availability message.
+- Read an explanation limited to 99 words and listen to its audio version in all 22 listed Indian languages and English. Sarvam `bulbul:v3` supplies audio in 10 Indian languages and English; BHASHINI `Bhashini/IITM/TTS` supplies the other languages.
 - Ask for a simpler explanation.
 - Generate a three-question multiple-choice quiz and see a score with feedback.
 - Record voice questions for up to 25 seconds. The browser records WebM or OGG where supported; the Sarvam speech endpoint also accepts WAV, MP3, AAC, and MP4. Uploads are limited to 8 MB.
@@ -24,6 +23,7 @@ People often meet unfamiliar ideas in language that feels too technical or dista
 
 - `sarvam-105b` creates explanations, simpler explanations, and quiz questions.
 - `bulbul:v3` creates speech audio.
+- BHASHINI `Bhashini/IITM/TTS` supplies speech audio in the remaining supported languages. It requires a separate BHASHINI inference API key.
 - `saaras:v4` transcribes voice questions in 22 Indian languages and English.
 - FastAPI, plain HTML/CSS/JavaScript, and the official `sarvamai` Python SDK.
 
@@ -42,7 +42,7 @@ Copy-Item .env.example .env
 notepad .env
 ```
 
-Set `SARVAM_API_KEY` in `.env` to the key from your Sarvam account. The key is loaded by the Python backend and is never included in responses to the browser. Do not commit `.env`.
+Set `SARVAM_API_KEY` in `.env` to the key from your Sarvam account and `BHASHINI_API_KEY` to your inference key from the BHASHINI developer portal. The Sarvam key is needed for explanations, quizzes, voice input, and Sarvam audio. BHASHINI audio fills the TTS language gaps. Both keys are loaded by the backend and never sent to the browser. Do not commit `.env`.
 
 ```powershell
 uvicorn main:app --reload
@@ -60,7 +60,7 @@ Visit <http://127.0.0.1:8000>. Check the backend with <http://127.0.0.1:8000/hea
 ## Deploy on Vercel
 
 1. Import the GitHub repository as a new Vercel project. Keep the project root set to this repository's root; Vercel detects the FastAPI `app` in `main.py` and installs from `requirements.txt`.
-2. In **Project Settings → Environment Variables**, add `SARVAM_API_KEY` for the Production, Preview, and/or Development environments you plan to use. Save and redeploy after adding it.
+2. In **Project Settings → Environment Variables**, add `SARVAM_API_KEY` and `BHASHINI_API_KEY` for the Production, Preview, and/or Development environments you plan to use. Save and redeploy after adding them. Without the BHASHINI key, explanations still work for every language, but audio for languages outside Sarvam's TTS coverage is unavailable.
 3. Open the deployment URL. The app serves the HTML interface and API from the same FastAPI app. The Vercel configuration routes requests to the `main.py` Python function and includes the `static/` assets.
 
 ## Push to a public GitHub repository
