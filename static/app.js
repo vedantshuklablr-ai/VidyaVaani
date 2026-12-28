@@ -120,6 +120,7 @@ function renderExplanation(data, topic, language, row = null) {
   document.querySelector("#learn-view").hidden = false;
   document.querySelector("#explore-view").hidden = true;
   document.querySelector("#quiz-view").hidden = true;
+  document.querySelector("#books-view").hidden = true;
   document.querySelector("#result").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 function setAudio(audioBase64) {
@@ -211,6 +212,7 @@ function renderQuiz(questions) {
   quizArea.append(form); quizArea.hidden = false;
 }
 async function createQuiz() {
+  document.querySelector('[data-view="learn"]').click();
   if (!currentExplanation) {
     setStatus("Ask for an explanation first, then your quiz will be based on it.", "error");
     document.querySelector('[data-view="learn"]').click();
@@ -220,6 +222,7 @@ async function createQuiz() {
   document.querySelector("#learn-view").hidden = false;
   document.querySelector("#explore-view").hidden = true;
   document.querySelector("#quiz-view").hidden = true;
+  document.querySelector("#books-view").hidden = true;
   const button = document.querySelector("#quiz-btn");
   try {
     busy(button, true, "Writing your quiz…");
@@ -231,6 +234,177 @@ async function createQuiz() {
 }
 document.querySelector("#quiz-btn").addEventListener("click", createQuiz);
 document.querySelector("#quiz-from-tab").addEventListener("click", createQuiz);
+
+let activeBook = null;
+let readerFontSize = 18;
+let activeReaderSection = "summary";
+const bookResults = document.querySelector("#book-results");
+const bookReader = document.querySelector("#book-reader");
+const readerContent = document.querySelector("#reader-content");
+
+function renderReaderText(text) {
+  const prose = document.createElement("div");
+  prose.className = "reader-prose";
+  prose.style.setProperty("--reader-font-size", `${readerFontSize}px`);
+  let paragraphLines = [];
+  let list = null;
+  const flushParagraph = () => {
+    if (!paragraphLines.length) return;
+    const paragraph = document.createElement("p");
+    paragraph.textContent = paragraphLines.join(" ");
+    prose.append(paragraph);
+    paragraphLines = [];
+  };
+  const flushList = () => { list = null; };
+
+  for (const rawLine of String(text).split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) { flushParagraph(); flushList(); continue; }
+    const heading = line.match(/^#{1,3}\s+(.+)$/);
+    if (heading) {
+      flushParagraph(); flushList();
+      const headingElement = document.createElement("h4");
+      headingElement.textContent = heading[1].replace(/\*\*/g, "");
+      prose.append(headingElement);
+      continue;
+    }
+    const bullet = line.match(/^(?:[-*•]|\d+[.)])\s+(.+)$/);
+    if (bullet) {
+      flushParagraph();
+      if (!list) { list = document.createElement("ul"); prose.append(list); }
+      const item = document.createElement("li");
+      item.textContent = bullet[1].replace(/\*\*/g, "");
+      list.append(item);
+      continue;
+    }
+    flushList();
+    paragraphLines.push(line.replace(/\*\*/g, ""));
+  }
+  flushParagraph();
+  readerContent.replaceChildren(prose);
+}
+
+function makeBookCard(book) {
+  const card = document.createElement("article");
+  card.className = "book-card";
+  const top = document.createElement("div"); top.className = "book-card-top";
+  const titleWrap = document.createElement("div");
+  const title = document.createElement("h3"); title.textContent = book.title;
+  const author = document.createElement("p"); author.className = "book-author"; author.textContent = `by ${book.author}`;
+  titleWrap.append(title, author);
+  const level = document.createElement("span"); level.className = "book-level"; level.textContent = book.level;
+  top.append(titleWrap, level);
+  const why = document.createElement("p"); why.className = "book-why"; why.textContent = book.why_read;
+  const read = document.createElement("button"); read.type = "button"; read.className = "button button-primary"; read.textContent = "Read summary";
+  read.addEventListener("click", () => openBook(book));
+  card.append(top, why, read);
+  return card;
+}
+
+async function findBooks(topic) {
+  const cleanTopic = topic.trim();
+  const status = document.querySelector("#books-status");
+  if (!cleanTopic) {
+    status.textContent = "Enter a topic to find books.";
+    status.classList.add("error-text");
+    document.querySelector("#books-topic").focus();
+    return;
+  }
+  const button = document.querySelector("#book-search-btn");
+  status.classList.remove("error-text");
+  status.textContent = "Looking for a few good starting points…";
+  bookReader.hidden = true;
+  bookResults.hidden = true;
+  bookResults.replaceChildren();
+  busy(button, true, "Finding books…");
+  try {
+    const data = await requestJson("/books/recommend", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ topic: cleanTopic, language: languageInput.value }),
+    });
+    if (!Array.isArray(data.books) || data.books.length !== 3) throw new Error("The book list was incomplete. Please try again.");
+    bookResults.append(...data.books.map(makeBookCard));
+    bookResults.hidden = false;
+    status.textContent = `Three reading ideas for “${cleanTopic}”.`;
+  } catch (error) {
+    status.textContent = error.message || "We couldn’t find book suggestions right now.";
+    status.classList.add("error-text");
+  } finally { busy(button, false); }
+}
+
+document.querySelector("#book-search-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  void findBooks(document.querySelector("#books-topic").value);
+});
+
+async function loadBookSection(section) {
+  if (!activeBook) return;
+  activeReaderSection = section;
+  document.querySelectorAll(".reader-tab").forEach((tab) => {
+    const selected = tab.dataset.section === section;
+    tab.classList.toggle("active", selected);
+    tab.setAttribute("aria-selected", String(selected));
+  });
+  const loading = document.querySelector("#reader-loading");
+  const status = document.querySelector("#reader-status");
+  const audio = document.querySelector("#reader-audio");
+  const audioWrap = document.querySelector("#reader-audio-wrap");
+  const unavailable = document.querySelector("#reader-audio-unavailable");
+  status.classList.remove("error-text");
+  status.textContent = "Preparing this section…";
+  loading.hidden = false;
+  readerContent.setAttribute("aria-busy", "true");
+  audioWrap.hidden = true;
+  unavailable.hidden = true;
+  audio.removeAttribute("src"); audio.load();
+  try {
+    const data = await requestJson("/books/read", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: activeBook.title, author: activeBook.author, language: languageInput.value, section }),
+    });
+    renderReaderText(data.content);
+    if (data.audio_base64) {
+      const source = `data:audio/wav;base64,${data.audio_base64}`;
+      audio.src = source;
+      document.querySelector("#reader-download").href = source;
+      document.querySelector("#reader-audio-label").textContent = `Listen to ${section === "key_takeaways" ? "Key Takeaways" : section === "chapter_guide" ? "Chapter Guide" : "Summary"}`;
+      audioWrap.hidden = false;
+    } else {
+      unavailable.hidden = false;
+    }
+    status.textContent = "";
+  } catch (error) {
+    status.textContent = error.message || "This section couldn’t be loaded. Please try again.";
+    status.classList.add("error-text");
+  } finally {
+    loading.hidden = true;
+    readerContent.removeAttribute("aria-busy");
+  }
+}
+
+function openBook(book) {
+  activeBook = book;
+  document.querySelector("#reader-title").textContent = book.title;
+  document.querySelector("#reader-author").textContent = `by ${book.author}`;
+  bookReader.hidden = false;
+  void loadBookSection("summary");
+  bookReader.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+document.querySelectorAll(".reader-tab").forEach((tab) => tab.addEventListener("click", () => void loadBookSection(tab.dataset.section)));
+document.querySelector("#reader-smaller").addEventListener("click", () => {
+  readerFontSize = Math.max(14, readerFontSize - 1);
+  readerContent.querySelector(".reader-prose")?.style.setProperty("--reader-font-size", `${readerFontSize}px`);
+});
+document.querySelector("#reader-larger").addEventListener("click", () => {
+  readerFontSize = Math.min(25, readerFontSize + 1);
+  readerContent.querySelector(".reader-prose")?.style.setProperty("--reader-font-size", `${readerFontSize}px`);
+});
+document.querySelector("#books-from-explanation").addEventListener("click", () => {
+  document.querySelector("#books-topic").value = currentTopic;
+  document.querySelector('[data-view="books"]').click();
+  document.querySelector("#books-topic").focus();
+});
 
 async function transcribeRecording(blob) {
   const form = new FormData();
@@ -266,11 +440,14 @@ document.querySelector("#record-btn").addEventListener("click", async (event) =>
 document.querySelectorAll(".nav-link").forEach((button) => button.addEventListener("click", () => {
   document.querySelectorAll(".nav-link").forEach((item) => item.classList.toggle("active", item === button));
   const view = button.dataset.view;
-  document.querySelector("#learn-view").hidden = view !== "learn";
+  document.querySelector("#learn-view").hidden = false;
+  document.querySelector("#input-card").hidden = view !== "learn";
+  document.querySelector("#result").hidden = view !== "learn";
   document.querySelector("#explore-view").hidden = view !== "explore";
   document.querySelector("#quiz-view").hidden = view !== "quiz";
+  document.querySelector("#books-view").hidden = view !== "books";
   document.querySelector("#sidebar").classList.toggle("mobile-open", view === "history");
-  if (view === "history") { document.querySelector("#learn-view").hidden = false; document.querySelector("#result").hidden = true; document.querySelector("#sidebar").classList.remove("collapsed"); }
+  if (view === "history") { document.querySelector("#sidebar").classList.remove("collapsed"); }
   if (view === "learn") document.querySelector("#sidebar").classList.remove("mobile-open");
 }));
 document.querySelectorAll(".explore-topic").forEach((button) => button.addEventListener("click", () => {

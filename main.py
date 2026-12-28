@@ -4,6 +4,7 @@ from collections import defaultdict, deque
 import os
 from pathlib import Path
 import time
+from typing import Literal
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -11,7 +12,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from sarvam_client import SarvamError, explain_topic, generate_quiz, transcribe_audio
+from sarvam_client import SarvamError, explain_topic, generate_quiz, read_book, recommend_books, transcribe_audio
 
 load_dotenv()
 
@@ -61,6 +62,18 @@ class QuizRequest(BaseModel):
     topic: str = Field(min_length=1, max_length=300)
     explanation: str = Field(min_length=1, max_length=2000)
     language: str
+
+
+class BookRecommendRequest(BaseModel):
+    topic: str = Field(min_length=1, max_length=300)
+    language: str
+
+
+class BookReadRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=180)
+    author: str = Field(min_length=1, max_length=180)
+    language: str
+    section: Literal["summary", "key_takeaways", "chapter_guide"] = "summary"
 
 
 def _rate_limit_request(request: Request):
@@ -149,6 +162,30 @@ def quiz(payload: QuizRequest, request: Request):
     code = _language(payload.language)
     try:
         return {"questions": generate_quiz(payload.topic.strip(), payload.explanation.strip(), LANGUAGE_NAMES[code])}
+    except Exception as exc:
+        _raise_service_error(exc)
+
+
+@app.post("/books/recommend")
+def books_recommend(payload: BookRecommendRequest, request: Request):
+    _rate_limit_request(request)
+    code = _language(payload.language)
+    if not payload.topic.strip():
+        raise HTTPException(status_code=400, detail="Enter a topic to find books.")
+    try:
+        return {"books": recommend_books(payload.topic.strip(), LANGUAGE_NAMES[code])}
+    except Exception as exc:
+        _raise_service_error(exc)
+
+
+@app.post("/books/read")
+def books_read(payload: BookReadRequest, request: Request):
+    _rate_limit_request(request)
+    code = _language(payload.language)
+    if not payload.title.strip() or not payload.author.strip():
+        raise HTTPException(status_code=400, detail="Choose a book with a title and author.")
+    try:
+        return read_book(payload.title.strip(), payload.author.strip(), LANGUAGE_NAMES[code], code, payload.section)
     except Exception as exc:
         _raise_service_error(exc)
 

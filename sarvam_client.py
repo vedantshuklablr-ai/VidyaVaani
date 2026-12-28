@@ -253,3 +253,130 @@ def generate_quiz(topic: str, explanation: str, language_name: str):
     except Exception as exc:
         raise SarvamError("We could not prepare a valid three-question quiz. Please try again.") from exc
 
+
+def _json_object(text: str):
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        first_object = text.find("{")
+        last_object = text.rfind("}")
+        if first_object < 0 or last_object <= first_object:
+            raise
+        return json.loads(text[first_object:last_object + 1])
+
+
+def recommend_books(topic: str, language_name: str):
+    prompt = (
+        f"Recommend exactly 3 real, well-known published books related to {topic!r}. "
+        f"Write all fields in {language_name}, except book titles and author names may remain in their published form. "
+        "Choose books that actually exist and authors who are correctly credited. Give one short, specific reason to read each. "
+        "Use only the level values Beginner or Intermediate. Return only strict JSON in this exact shape: "
+        '{"books":[{"title":"...","author":"...","why_read":"...","level":"Beginner"}]}.'
+    )
+    try:
+        client = _client()
+        response = client.chat.completions(
+            model="sarvam-105b",
+            messages=[{"role": "user", "content": prompt}],
+            reasoning_effort=None,
+            temperature=0.2,
+            max_tokens=900,
+            response_format={"type": "json_object"},
+        )
+        parsed = _json_object(_get_text(response))
+        books = parsed.get("books") if isinstance(parsed, dict) else None
+        if not isinstance(books, list) or len(books) != 3:
+            raise ValueError("Response did not contain exactly three books")
+        result = []
+        seen_titles = set()
+        for book in books:
+            if not isinstance(book, dict):
+                raise ValueError("Book must be an object")
+            title = book.get("title")
+            author = book.get("author")
+            why_read = book.get("why_read")
+            level = book.get("level")
+            if not all(isinstance(value, str) and value.strip() for value in (title, author, why_read, level)):
+                raise ValueError("Book fields are missing")
+            title, author = title.strip(), author.strip()
+            level = level.strip().title()
+            if level not in {"Beginner", "Intermediate"}:
+                raise ValueError("Book level must be Beginner or Intermediate")
+            if title.casefold() in seen_titles:
+                raise ValueError("Book titles must be unique")
+            seen_titles.add(title.casefold())
+            why_read = " ".join(why_read.split())[:220]
+            result.append({"title": title[:180], "author": author[:180], "why_read": why_read, "level": level})
+        return result
+    except SarvamError:
+        raise
+    except Exception as exc:
+        raise SarvamError("We could not find a reliable set of book recommendations. Please try again.") from exc
+
+
+def _book_audio(text: str, language_code: str, client=None) -> str:
+    if language_code in TTS_LANGUAGES:
+        try:
+            active_client = client or _client()
+            speech = active_client.text_to_speech.convert(
+                text=text,
+                language_code=language_code,
+                model="bulbul:v3",
+                output_audio_codec="wav",
+            )
+            if speech.audios:
+                return speech.audios[0]
+        except Exception:
+            pass
+    try:
+        return _bhashini_speech(text, language_code) or ""
+    except SarvamError:
+        return ""
+
+
+def read_book(title: str, author: str, language_name: str, language_code: str, section: str = "summary"):
+    section_instructions = {
+        "summary": "Write a clear, original reader's summary of about 300 to 400 words, with short headings and paragraphs.",
+        "key_takeaways": "Write 6 to 8 key takeaways. Give each a short heading and a two-sentence explanation.",
+        "chapter_guide": (
+            "Write a concise, high-level chapter guide. Group the book's major ideas into broad parts or themes, "
+            "and explain what a reader can look for in each. Do not retell every chapter or reconstruct the book."
+        ),
+    }
+    if section not in section_instructions:
+        raise SarvamError("Choose Summary, Key Takeaways, or Chapter Guide.")
+    prompt = (
+        f"Create an original study guide for the real book {title!r} by {author!r}, in {language_name}. "
+        f"Task: {section_instructions[section]} "
+        "Use clear beginner-friendly language and helpful headings. Do not quote the book, imitate its prose, "
+        "or reproduce any substantial portion. If a detail is uncertain, stay general instead of inventing specifics. "
+        "Return only the reading text."
+    )
+    client = None
+    try:
+        try:
+            client = _client()
+            response = client.chat.completions(
+                model="sarvam-105b",
+                messages=[{"role": "user", "content": prompt}],
+                reasoning_effort=None,
+                temperature=0.25,
+                max_tokens=1300,
+            )
+            content = _get_text(response)
+        except Exception as sarvam_exc:
+            try:
+                content = _gemini_text(prompt, max_output_tokens=1300)
+            except SarvamError:
+                raise
+            if content is None:
+                if isinstance(sarvam_exc, SarvamError):
+                    raise sarvam_exc
+                raise SarvamError("We could not open this reading section right now. Please try again.") from sarvam_exc
+        audio_base64 = _book_audio(content, language_code, client)
+        return {"title": title, "author": author, "content": content, "audio_base64": audio_base64}
+    except SarvamError:
+        raise
+    except Exception as exc:
+        raise SarvamError("We could not prepare this reading section. Please try again.") from exc
+

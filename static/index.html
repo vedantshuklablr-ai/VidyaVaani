@@ -22,6 +22,7 @@
       <button class="nav-link" data-view="history" type="button">History</button>
       <button class="nav-link" data-view="explore" type="button">Explore</button>
       <button class="nav-link" data-view="quiz" type="button">Quiz</button>
+      <button class="nav-link" data-view="books" type="button">Books</button>
     </nav>
     <div class="top-actions">
       <label class="sr-only" for="header-language">Choose language</label>
@@ -54,7 +55,7 @@
       </section>
 
       <section id="learn-view" class="view-section">
-        <section class="input-card" aria-label="Ask a learning question">
+        <section id="input-card" class="input-card" aria-label="Ask a learning question">
           <div class="input-topline">
             <label class="language-field" for="language">Learn in
               <select id="language" name="language"></select>
@@ -82,6 +83,7 @@
           <div class="result-actions">
             <button id="simpler-btn" class="button button-secondary" type="button">Make it simpler</button>
             <button id="quiz-btn" class="button button-primary" type="button">Take 3-Question Quiz</button>
+            <button id="books-from-explanation" class="button button-outline" type="button">Find books on this topic</button>
             <span class="action-spacer"></span>
             <button id="save-btn" class="button button-outline" type="button">Save to history</button>
             <button id="bookmark-btn" class="button button-outline" type="button">Bookmark</button>
@@ -104,6 +106,40 @@
             <button class="explore-topic" data-topic="Why do the seasons change?" type="button"><strong>Our changing seasons</strong><span>Earth, sunlight, and time</span></button>
             <button class="explore-topic" data-topic="How do plants turn sunlight into food?" type="button"><strong>Plants and sunlight</strong><span>A closer look at photosynthesis</span></button>
           </div>
+        </section>
+        <section id="books-view" class="books-view" hidden aria-labelledby="books-title">
+          <div class="books-intro">
+            <div><p class="eyebrow">READ A LITTLE FURTHER</p><h2 id="books-title">Find your next book.</h2><p>Start with a topic. We’ll suggest a few approachable reads.</p></div>
+          </div>
+          <form id="book-search-form" class="book-search-form">
+            <label class="sr-only" for="books-topic">Find books about</label>
+            <input id="books-topic" maxlength="300" placeholder="A topic, question, or book subject" autocomplete="off">
+            <button id="book-search-btn" class="button button-primary" type="submit">Find books</button>
+          </form>
+          <p id="books-status" class="books-status" role="status" aria-live="polite"></p>
+          <div id="book-results" class="book-grid" aria-live="polite" hidden></div>
+          <section id="book-reader" class="reader-card" aria-live="polite" hidden>
+            <header class="reader-header">
+              <div><p class="eyebrow">YOUR READING DESK</p><h3 id="reader-title"></h3><p id="reader-author" class="reader-author"></p></div>
+              <div class="reader-tools" aria-label="Reader text size">
+                <span>Text size</span><button id="reader-smaller" class="font-size-button" type="button" aria-label="Decrease text size">A−</button><button id="reader-larger" class="font-size-button" type="button" aria-label="Increase text size">A+</button>
+              </div>
+            </header>
+            <div class="reader-tabs" role="tablist" aria-label="Book reading sections">
+              <button class="reader-tab active" data-section="summary" type="button" role="tab" aria-selected="true">Summary</button>
+              <button class="reader-tab" data-section="key_takeaways" type="button" role="tab" aria-selected="false">Key takeaways</button>
+              <button class="reader-tab" data-section="chapter_guide" type="button" role="tab" aria-selected="false">Chapter guide</button>
+            </div>
+            <div id="reader-loading" class="reader-loading" hidden aria-hidden="true"></div>
+            <p id="reader-status" class="reader-status" role="status" aria-live="polite"></p>
+            <article id="reader-content" class="reader-content" tabindex="0"></article>
+            <div id="reader-audio-wrap" class="reader-audio-wrap" hidden>
+              <p id="reader-audio-label" class="reader-audio-label">Listen to Summary</p>
+              <audio id="reader-audio" controls preload="none" aria-label="Listen to this book section"></audio>
+              <a id="reader-download" class="download-button" download="vidyavaani-book-section.wav">Download audio</a>
+            </div>
+            <p id="reader-audio-unavailable" class="audio-unavailable" hidden>Audio isn’t available for this language right now. You can still read this section.</p>
+          </section>
         </section>
         <p id="global-status" class="global-status" role="status" aria-live="polite"></p>
       </section>
